@@ -1,7 +1,7 @@
 export type Screen = 'onboarding' | 'products' | 'scanner' | 'notifications' | 'profile';
 export type Audience = 'all' | 'kids';
 export type Sheet = null | 'recipes' | 'item' | 'barcode-result' | 'produce-result' | 'add-item';
-export interface Food { id: string; name: string; expiry: string; used?: boolean; }
+export interface Food { id: string; name: string; expiry: string; used?: boolean; qty?:number; plan?:string; preserved?:boolean; }
 export interface Profile { name: string; adults: number; kids: number[]; diet: string[]; allergies: string[]; cookTime: string; shop: string; skill: string; goals: string[]; onboarded: boolean; reminder: boolean; }
 export interface Recipe { name: string; time: number; uses: string[]; kcal: number; protein: number; highlight: string; note: string; treat?: boolean; }
 export interface ExpiryGroup { key: string; max: number; label: string; emoji: string; }
@@ -24,7 +24,7 @@ export const GOALS = [
   ['Lose weight', 'Lighter recipes and portion guidance'],
 ] as const;
 export const DEFAULT_PROFILE: Profile = { name:'Lena', adults:2, kids:[4,9], diet:['Vegetarian'], allergies:['Tree nuts'], cookTime:'30 min', shop:'Once a week', skill:'Home cook', goals:['Eat healthier','Waste less food'], onboarded:false, reminder:true };
-const toISO = (dayOffset: number, now = new Date()): string => { const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + dayOffset); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+export const toISO = (dayOffset: number, now = new Date()): string => { const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + dayOffset); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
 export function makeDemoFoods(now=new Date()): Food[] { return [
   ['Milk',1],['Spinach',2],['Tomatoes',3],['Chocolate pudding',4],['Greek yogurt',5],['Cheese',8],['Eggs',12],['Potatoes',16],['Frozen pizza',20]
 ].map(([name,days],i)=>({id:`demo-${i+1}`,name:String(name),expiry:toISO(Number(days),now)})); }
@@ -34,17 +34,17 @@ export function expiryLabel(days:number):string { if(days<0)return 'Past date'; 
 export const RECIPES:Record<Audience,Recipe[]>={
   all:[
     {name:'Spinach & tomato shakshuka',time:25,uses:['Tomatoes','Spinach','Eggs'],kcal:380,protein:21,highlight:'2 of 5 a day',note:'One pan, uses the softest tomatoes'},
-    {name:'Creamy spinach pasta',time:20,uses:['Milk','Spinach','Cheese'],kcal:520,protein:22,highlight:'High iron',note:'Milk-based sauce, no cream needed'},
-    {name:'Tomato soup & cheese toast',time:30,uses:['Milk','Tomatoes','Cheese'],kcal:410,protein:17,highlight:'Vitamin C',note:'Freezes well for later'},
-    {name:'Yogurt flatbread & tomato salad',time:25,uses:['Greek yogurt','Tomatoes','Spinach'],kcal:450,protein:16,highlight:'2 of 5 a day',note:'No yeast, ready fast'},
-    {name:'Marshmallow hot chocolate ☕',time:10,uses:['Milk','Chocolate pudding'],kcal:380,protein:9,highlight:'Cosy mode',note:'Extra marshmallows, obviously',treat:true},
+    {name:'Creamy spinach pasta',time:20,uses:['Milk','Spinach','Cheese','Pasta'],kcal:520,protein:22,highlight:'High iron',note:'Milk-based sauce, no cream needed'},
+    {name:'Tomato soup & cheese toast',time:30,uses:['Milk','Tomatoes','Cheese','Bread'],kcal:410,protein:17,highlight:'Vitamin C',note:'Freezes well for later'},
+    {name:'Yogurt flatbread & tomato salad',time:25,uses:['Greek yogurt','Tomatoes','Spinach','Flour'],kcal:450,protein:16,highlight:'2 of 5 a day',note:'No yeast, ready fast'},
+    {name:'Marshmallow hot chocolate ☕',time:10,uses:['Milk','Chocolate pudding','Marshmallows'],kcal:380,protein:9,highlight:'Cosy mode',note:'Extra marshmallows, obviously',treat:true},
     {name:'Movie-night cheesy fries 🍟',time:30,uses:['Potatoes','Cheese'],kcal:610,protein:18,highlight:'Sharing size',note:'Oven-baked, crispy and gooey',treat:true},
     {name:'Veggie-loaded pizza night 🍕',time:15,uses:['Frozen pizza','Spinach','Tomatoes'],kcal:560,protein:20,highlight:'Treat upgrade',note:'Fun food, levelled up with greens',treat:true}
   ],
   kids:[
-    {name:'Green pancakes',time:20,uses:['Milk','Spinach','Eggs'],kcal:290,protein:12,highlight:'Iron + calcium',note:'Soft and mild, spinach blended in'},
-    {name:'Hidden-veg tomato pasta',time:20,uses:['Tomatoes','Spinach','Cheese'],kcal:340,protein:14,highlight:'1 of 5 a day',note:'Blend the sauce smooth for picky eaters'},
-    {name:'Cheesy egg muffins',time:25,uses:['Eggs','Spinach','Cheese','Milk'],kcal:180,protein:11,highlight:'Lunchbox-friendly',note:'Make 12, keep 3 days in the fridge'},
+    {name:'Green pancakes',time:20,uses:['Milk','Spinach','Eggs','Flour'],kcal:290,protein:12,highlight:'Iron + calcium',note:'Soft and mild, spinach blended in'},
+    {name:'Hidden-veg tomato pasta',time:20,uses:['Tomatoes','Spinach','Cheese','Pasta'],kcal:340,protein:14,highlight:'1 of 5 a day',note:'Blend the sauce smooth for picky eaters'},
+    {name:'Cheesy egg muffins',time:25,uses:['Eggs','Spinach','Cheese','Milk'],kcal:180,protein:11,highlight:'Lunchbox-friendly',note:'Bake until fully cooked'},
     {name:'Potato wedges & yogurt dip',time:35,uses:['Potatoes','Greek yogurt'],kcal:260,protein:8,highlight:'Fibre',note:'Finger food, no spice'},
     {name:'Pudding swirl cups 🍫',time:5,uses:['Chocolate pudding','Greek yogurt'],kcal:150,protein:7,highlight:'Dessert with protein',note:'Kids swirl it themselves',treat:true}
   ]
