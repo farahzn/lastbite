@@ -1,14 +1,15 @@
-import { useId } from "react";
+import { useId, useEffect, useRef } from "react";
 let audio: AudioContext | undefined;
 export function play(
   enabled: boolean,
-  sound: "pop" | "snap" | "win" | "grow" | "soft",
+  sound: "pop" | "snap" | "win" | "grow" | "soft" | "streak",
 ) {
   if (!enabled || !window.AudioContext) return;
   const ctx = (audio ??= new AudioContext());
   void ctx.resume();
   const tones = {
     pop: [520],
+    streak: [620, 820, 1100, 820],
     snap: [860, 640],
     win: [440, 660, 880],
     grow: [392, 494, 587, 784, 988],
@@ -32,6 +33,9 @@ export function play(
 }
 type Mood =
   | "idle"
+  | "greeting"
+  | "thinking"
+  | "encouraging"
   | "happy"
   | "excited"
   | "proud"
@@ -53,6 +57,15 @@ export function Bumi({
   mood?: Mood;
   grow?: boolean;
 }) {
+  const ref = useRef<SVGSVGElement>(null);
+  useEffect(() => {
+    const el = ref.current!;
+    const observer = new IntersectionObserver(([entry]) =>
+      el.classList.toggle("paused", !entry.isIntersecting),
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   const id = useId(),
     paint = (s: string) => "url(#" + id + s + ")";
   const calm = ["sleepy", "relaxed", "reassuring", "grateful"].includes(mood),
@@ -90,6 +103,7 @@ export function Bumi({
   );
   return (
     <svg
+      ref={ref}
       className={"globe " + mood + (grow ? " evolve" : "")}
       viewBox="0 0 222 208"
       role="img"
@@ -226,7 +240,7 @@ export function Bumi({
           ))}
           {wow ? (
             <ellipse cx="111" cy="129" rx="7" ry="9" fill="#162745" />
-          ) : joy || mood === "happy" ? (
+          ) : joy || mood === "happy" || mood === "greeting" ? (
             <>
               <path
                 d="M94 124Q111 128 128 124C125 150 97 150 94 124"

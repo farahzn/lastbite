@@ -6,6 +6,7 @@ import "./styles.css";
 import "./world.css";
 import "./refine.css";
 import "./layout.css";
+import "./welcome.css";
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <App />

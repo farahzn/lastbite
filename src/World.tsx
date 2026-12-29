@@ -83,9 +83,11 @@ export function useKitchen(
       world.sound,
       thresholds.includes(wins.length)
         ? "grow"
-        : key.startsWith("keep")
-          ? "soft"
-          : "win",
+        : run(wins) > run(world.wins) && [3, 7, 14, 30].includes(run(wins))
+          ? "streak"
+          : key.startsWith("keep")
+            ? "soft"
+            : "win",
     );
   }
   function update(f: Food) {

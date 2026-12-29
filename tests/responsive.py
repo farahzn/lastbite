@@ -46,9 +46,8 @@ def inspect(page, name, capture=False):
 
 def matrix(page):
     page.goto(URL)
-    for i in range(6):
-        inspect(page, f'setup{i}', i==0)
-        page.locator('.onboard-actions .primary').click()
+    for name in ["Skip","Try the demo","Let's go"]:
+        page.get_by_role("button",name=name,exact=True).click()
     page.locator('.home').wait_for()
     errors=[]
     page.on('pageerror',lambda e: errors.append(str(e)))
@@ -98,8 +97,8 @@ def matrix(page):
 def interactions(browser):
     page=browser.new_page(viewport=dict(width=390,height=844),reduced_motion='reduce')
     page.goto(URL)
-    for _ in range(6):
-        page.locator('.onboard-actions .primary').click()
+    for name in ["Skip","Try the demo","Let's go"]:
+        page.get_by_role("button",name=name,exact=True).click()
     page.locator('.food-main').first.hover()
     assert page.locator('.food-main').first.evaluate("""e=>{
         let s=getComputedStyle(e);

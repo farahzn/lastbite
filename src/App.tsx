@@ -1,3 +1,6 @@
+import { Story, Account } from "./Welcome";
+import { Bumi, play } from "./Bumi";
+import { facts, norm, stages, thresholds, allowed } from "./kitchen";
 import { Overlay } from "./Overlay";
 import { Ingredient } from "./Ingredient";
 import { Arrival } from "./World";
@@ -108,12 +111,15 @@ function Onboarding({
   finish: () => void;
   editing: boolean;
 }) {
+  const { level } = useK();
   const stepTitles = [
     "Let's get to know your kitchen",
     "Who eats at home?",
     "How does your household eat?",
     "Any allergies or intolerances?",
     "Your cooking routine",
+    "Your shopping routine",
+    "In the kitchen",
     "What are your goals?",
   ];
   const stepSubs = [
@@ -122,6 +128,8 @@ function Onboarding({
     "Choose your preferences to help narrow down meal ideas.",
     "We filter known ingredients. Always check product labels and allergens.",
     "Helps us suggest recipes that fit your week.",
+    "Plan around your usual grocery trips.",
+    "We’ll keep your experience in mind.",
     "Pick up to three priorities for your household.",
   ];
   const updateChild = (i: number, amount: number) =>
@@ -133,12 +141,47 @@ function Onboarding({
   return (
     <main className="onboard screen">
       <div className="segments">
-        {Array.from({ length: 6 }, (_, i) => (
+        {Array.from({ length: 8 }, (_, i) => (
           <span key={i} className={i <= step ? "on" : ""} />
         ))}
       </div>
       <div className="onboard-scroll">
-        <p className="step-label">Step {step + 1} of 6</p>
+        <div className="reaction" aria-live="polite">
+          <Bumi
+            key={step + JSON.stringify({ ...profile, name: "" })}
+            level={level}
+            mood={
+              step === 3
+                ? "reassuring"
+                : step === 1
+                  ? "curious"
+                  : step === 7
+                    ? "happy"
+                    : "encouraging"
+            }
+          />
+          {
+            [
+              "You can use a nickname.",
+              profile.adults + profile.kids.length === 1
+                ? "Just us, then? We’ll make those groceries go further."
+                : "I’ll keep everyone’s portions in mind.",
+              profile.diet.join(" · ") || "What works for you?",
+              "Your comfort comes first.",
+              profile.cookTime === "15 min"
+                ? "Quick meals? Count me in!"
+                : "Let’s find a pace that feels right.",
+              "We can plan between shops.",
+              profile.skill === "Beginner"
+                ? "One step at a time."
+                : "Let’s cook together!",
+              profile.goals.includes("Waste less food")
+                ? "Less waste, more possibilities!"
+                : "Let’s make this kitchen yours.",
+            ][step]
+          }
+        </div>
+        <p className="step-label">Step {step + 1} of 8</p>
         <h1>{stepTitles[step]}</h1>
         {stepSubs[step] && <p className="muted intro">{stepSubs[step]}</p>}
         {step === 0 && (
@@ -256,7 +299,7 @@ function Onboarding({
             ))}
           </div>
         )}
-        {step === 4 && (
+        {step >= 4 && step <= 6 && (
           <div className="column-gap routine">
             {(
               [
@@ -281,25 +324,27 @@ function Onboarding({
                   options: ["Beginner", "Home cook", "Confident"],
                 },
               ] as const
-            ).map((row) => (
-              <div key={row.key}>
-                <b className="section-label">{row.title}</b>
-                <div className="chip-wrap">
-                  {row.options.map((opt) => (
-                    <Chip
-                      key={opt}
-                      selected={profile[row.key] === opt}
-                      onClick={() => update({ [row.key]: opt })}
-                    >
-                      {opt}
-                    </Chip>
-                  ))}
+            )
+              .slice(step - 4, step - 3)
+              .map((row) => (
+                <div key={row.key}>
+                  <b className="section-label">{row.title}</b>
+                  <div className="chip-wrap">
+                    {row.options.map((opt) => (
+                      <Chip
+                        key={opt}
+                        selected={profile[row.key] === opt}
+                        onClick={() => update({ [row.key]: opt })}
+                      >
+                        {opt}
+                      </Chip>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
           </div>
         )}
-        {step === 5 && (
+        {step === 7 && (
           <div className="goal-list">
             {GOALS.map(([title, desc]) => (
               <button
@@ -334,7 +379,15 @@ function Onboarding({
         )}
       </div>
       <div className="onboard-actions">
-        {step > 0 && (
+        {!editing && step >= 2 && (
+          <button
+            className="text"
+            onClick={() => (step === 7 ? finish() : setStep(step + 1))}
+          >
+            Skip
+          </button>
+        )}
+        {(step > 0 || !editing) && (
           <IconButton
             icon="arrow_back"
             label="Previous step"
@@ -344,9 +397,9 @@ function Onboarding({
         <button
           className="primary big"
           disabled={step === 0 && !profile.name.trim()}
-          onClick={() => (step === 5 ? finish() : setStep(step + 1))}
+          onClick={() => (step === 7 ? finish() : setStep(step + 1))}
         >
-          {step === 5 ? (editing ? "Save" : "Start using the app") : "Continue"}
+          {step === 7 ? (editing ? "Save" : "Finish setup") : "Continue"}
         </button>
       </div>
     </main>
@@ -480,13 +533,9 @@ function Home({
           <h1>My products</h1>
         </div>
         <div className="top-actions">
-          <button
-            aria-label="Ask AI"
-            className="ask-pill"
-            onClick={onAssistant}
-          >
+          <button aria-label="Ask" className="ask-pill" onClick={onAssistant}>
             <MS name="mic" />
-            Ask AI
+            Ask
           </button>
           <button
             className="avatar-button"
@@ -826,6 +875,7 @@ function ProfileScreen({
   onAssistant,
   saved,
   streak,
+  onReplay,
   onReset,
 }: {
   profile: Profile;
@@ -834,6 +884,7 @@ function ProfileScreen({
   onAssistant: () => void;
   saved: number;
   streak: number;
+  onReplay: () => void;
   onReset: () => void;
 }) {
   const k = useK();
@@ -927,7 +978,7 @@ function ProfileScreen({
       </div>
       <div className="section-title">
         <b>Goals</b>
-        <button onClick={() => onEdit(5)}>Edit</button>
+        <button onClick={() => onEdit(7)}>Edit</button>
       </div>
       <div className="profile-tags">
         {profile.goals.map((x) => (
@@ -957,6 +1008,9 @@ function ProfileScreen({
           Talk to your assistant <MS name="chevron_right" />
         </button>
       </div>
+      <button className="dashed" onClick={onReplay}>
+        Replay introduction
+      </button>
       <button className="reset" onClick={onReset}>
         Reset prototype to original demo
       </button>
@@ -1202,16 +1256,6 @@ function AddItemSheet({
     </Overlay>
   );
 }
-const ANSWERS: Record<string, string> = {
-  "What's for dinner tonight?":
-    "Check Food Rescue for ideas based on your cooking mode. This is a sample suggestion based on the demonstration inventory — not a live personalized AI answer.",
-  "Is my spinach still okay?":
-    "A camera, smell or appearance cannot establish whether food is safe. Check the use-by date and storage guidance; discard when uncertain.",
-  "What should I do with the milk?":
-    "Check the label and storage instructions. If suitable, freeze milk in small portions for baking.",
-  "How can I waste less food?":
-    "Put the shortest-dated ingredients at the front of your fridge and plan one meal around them. This is a scripted example.",
-};
 function Assistant({
   profile,
   onClose,
@@ -1221,25 +1265,139 @@ function Assistant({
   onClose: () => void;
   onKids: () => void;
 }) {
-  const greeting = `Hi ${profile.name}! This is a demonstration of a kitchen assistant for ${profile.adults} adult${profile.adults === 1 ? "" : "s"}${profile.kids.length ? ` and ${profile.kids.length} kid${profile.kids.length === 1 ? "" : "s"} aged ${profile.kids.join(" and ")}` : ""}. Ask me anything about your food.`;
-  const [messages, setMessages] = useState<{ me: boolean; text: string }[]>([
-    { me: false, text: greeting },
-  ]);
-  const ask = (q: string) => {
-    if (q === "Show kids recipe") {
-      onKids();
-      return;
+  const greeting = `Hi ${profile.name}! Let’s plan for ${profile.adults} adult${profile.adults === 1 ? "" : "s"}${profile.kids.length ? ` and ${profile.kids.length} kid${profile.kids.length === 1 ? "" : "s"} aged ${profile.kids.join(" and ")}` : ""}. Try a sample question or type your own.`;
+  const k = useK();
+  const [typing, type] = useState(false),
+    [draft, write] = useState("");
+  const bottom = useRef<HTMLDivElement>(null);
+  type Message = {
+    me?: boolean;
+    text: string;
+    label?: string;
+    action?: () => void;
+  };
+  const [messages, setMessages] = useState<Message[]>([{ text: greeting }]);
+  useLayoutEffect(() => {
+    const dialog = bottom.current?.closest("dialog");
+    if (!dialog) return;
+    function latest() {
+      if (dialog) dialog.scrollTop = dialog.scrollHeight;
     }
-    setMessages((prev) => [
-      ...prev,
-      { me: true, text: q },
-      {
-        me: false,
-        text:
-          ANSWERS[q] ??
-          "This prototype uses prepared sample responses. Live AI is not connected.",
-      },
-    ]);
+    if (typing || messages.length > 1) latest();
+    window.visualViewport?.addEventListener("resize", latest);
+    return () => window.visualViewport?.removeEventListener("resize", latest);
+  }, [messages, typing]);
+  function reply(q: string): Message {
+    const link = (
+      text: string,
+      label: "Shopping" | "Missing" | "Nourish" | "My planet" | "Food Rescue",
+    ) => ({ text, label, action: () => k.open(label) });
+    const food = k.have.find((f) => q.toLowerCase().includes(norm(f.name)));
+    if (/safe|okay|expired|still good|smell|eat this/i.test(q))
+      return link(
+        "I can’t determine food safety. Check use-by dates and storage instructions. When in doubt, discard it.",
+        "Food Rescue",
+      );
+    if (/bumi|planet|grow|streak|progress/i.test(q))
+      return link(
+        stages[k.level] +
+          " · " +
+          k.world.wins.length +
+          " confirmed actions. " +
+          (thresholds[k.level + 1]
+            ? "Next stage at " + thresholds[k.level + 1] + " actions."
+            : "Every stage unlocked!"),
+        "My planet",
+      );
+    if (/shop|list|buy/i.test(q))
+      return link(
+        k.world.list
+          .filter((e) => !e.bought)
+          .map((e) => e.name)
+          .join(", ") || "Your shopping list has no pending items.",
+        "Shopping",
+      );
+    if (/benefit|nutri|folate|vitamin|healthy/i.test(q))
+      return link(
+        facts[
+          food
+            ? norm(food.name)
+            : Object.keys(facts).find((n) => q.toLowerCase().includes(n)) || ""
+        ] || "Explore nutrients in your ingredients.",
+        "Nourish",
+      );
+    if (/substitut|swap|missing|instead|replace/i.test(q))
+      return link(
+        find(k.have, "Greek yogurt") && allowed(profile, "Greek yogurt")
+          ? "You have Greek yogurt. Try it in place of cream in a cold dressing. Check allergen labels."
+          : "Explore the missing pieces for a meal and check labels before swapping.",
+        "Missing",
+      );
+    if (/expir|date|waste|first|soon/i.test(q))
+      return link(
+        k.have.length
+          ? "Check these labels first · " +
+              k.have
+                .slice(0, 3)
+                .map((f) => f.name + " (" + f.expiry + ")")
+                .join(", ") +
+              ". Follow storage guidance."
+          : "No upcoming dates. Check your labels.",
+        "Food Rescue",
+      );
+    if (
+      /available|inventory|do I have|fridge|stock|ingredients on hand/i.test(q)
+    )
+      return link(
+        k.have.map((f) => amount(f.name, qty(f))).join(", ") ||
+          "No in-date ingredients listed.",
+        "Food Rescue",
+      );
+    if (
+      food ||
+      /dinner|cook|meal|effort|easy|quick|recipe|lunch|suggest/i.test(q)
+    ) {
+      const ideas = meals(
+        k.foods,
+        profile,
+        /effort|easy|quick/i.test(q) ? 1 : k.mode,
+        "all",
+        food?.name,
+      );
+      const r =
+        ideas.find(
+          (r) =>
+            r.time <=
+              (profile.cookTime === "1 hr+"
+                ? 60
+                : parseInt(profile.cookTime)) &&
+            r.uses.every((u) => find(k.have, u)),
+        ) || ideas[0];
+      if (r)
+        return {
+          text:
+            r.name +
+            " · " +
+            r.time +
+            " min. Check the ingredients and labels before cooking.",
+          label: "View meal",
+          action: () => k.meal(r),
+        };
+      return link(
+        "No matching recipe right now. Try another cooking mode.",
+        "Food Rescue",
+      );
+    }
+    return link(
+      "I can help with dinner, label dates, substitutions, shopping or Bumi. Try “What do I have?”",
+      "Food Rescue",
+    );
+  }
+  const ask = (q: string) => {
+    if (!q.trim()) return;
+    if (q === "Show kids recipe") return onKids();
+    setMessages((prev) => [...prev, { me: true, text: q.trim() }, reply(q)]);
+    write("");
   };
   return (
     <Overlay
@@ -1264,14 +1422,19 @@ function Assistant({
           <span key={x}>{x}</span>
         ))}
       </div>
-      <div className="conversation">
+      <div className="conversation" role="log" aria-label="Conversation">
         {messages.map((m, i) => (
           <div key={i} className={`bubble ${m.me ? "me" : ""}`}>
             {m.text}
+            {m.action && (
+              <button onClick={m.action}>
+                {m.label} <span aria-hidden>→</span>
+              </button>
+            )}
           </div>
         ))}
       </div>
-      <div className="assistant-bottom">
+      <div className="assistant-bottom" ref={bottom}>
         <div className="question-chips">
           {(messages.length > 1
             ? [
@@ -1286,14 +1449,73 @@ function Assistant({
             </button>
           ))}
         </div>
-        <button
-          className="mic-orb"
-          aria-label="Demo microphone button"
-          onClick={() => ask("How can I waste less food?")}
-        >
-          <MS name="mic" size={39} />
-        </button>
-        <p>Demo interaction · tap a question</p>
+        {typing ? (
+          <form
+            className="composer"
+            onSubmit={(e) => {
+              e.preventDefault();
+              ask(draft);
+            }}
+          >
+            <button
+              type="button"
+              aria-label="Return to voice demo"
+              onClick={() => type(false)}
+            >
+              <MS name="mic" />
+            </button>
+            <input
+              autoFocus
+              aria-label="Ask about your food"
+              placeholder="Ask about your food…"
+              value={draft}
+              maxLength={500}
+              onChange={(e) => write(e.target.value)}
+            />
+            <button
+              className="primary"
+              aria-label="Send"
+              disabled={!draft.trim()}
+            >
+              <svg
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+                aria-hidden
+                fill="currentColor"
+              >
+                <path d="M2 2L23 12 2 22 4 14 16 12 4 10Z" />
+              </svg>
+            </button>
+          </form>
+        ) : (
+          <>
+            <button
+              className="mic-orb"
+              aria-label="Demo microphone button"
+              onClick={() => ask("How can I waste less food?")}
+            >
+              <MS name="mic" size={39} />
+            </button>
+            <button className="typeInstead" onClick={() => type(true)}>
+              <svg
+                aria-hidden
+                width="24"
+                height="20"
+                viewBox="0 0 24 20"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.7"
+              >
+                <rect x="1" y="2" width="22" height="16" rx="3" />
+                <path strokeDasharray="2 2" d="M5 6h15M5 10h15" />
+                <path d="M8 14h8" />
+              </svg>{" "}
+              Type instead
+            </button>
+            <p>Simulated voice · no recording or live AI</p>
+          </>
+        )}
       </div>
     </Overlay>
   );
@@ -1305,7 +1527,11 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>(
     profile.onboarded ? "products" : "onboarding",
   );
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(initial.setup?.step ?? 0);
+  const [returnPage, remember] = useState(0);
+  const [page, setPage] = useState(initial.setup?.page ?? 0),
+    [login, setLogin] = useState(false),
+    [replay, setReplay] = useState(false);
   const [editing, setEditing] = useState(false);
   const [sheet, setSheet] = useState<Sheet>(null);
   const [item, setItem] = useState<Food | null>(null);
@@ -1322,12 +1548,25 @@ export default function App() {
     saved = world.wins.length,
     streak = run(world.wins);
   useEffect(
-    () => save({ profile, foods, saved, streak, world }),
-    [profile, foods, saved, streak, world],
+    () =>
+      save({
+        profile,
+        foods,
+        saved,
+        streak,
+        world,
+        setup: profile.onboarded ? undefined : { page, step },
+      }),
+    [profile, foods, saved, streak, world, page, step],
   );
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
-  }, [screen, step]);
+    const heading = document.querySelector<HTMLElement>("main h1");
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+    }
+  }, [screen, step, page]);
   const update = (patch: Partial<Profile>) =>
     setProfile((p) => ({ ...p, ...patch }));
   const go = (s: Screen) => {
@@ -1350,6 +1589,11 @@ export default function App() {
     go("onboarding");
   };
   const finish = () => {
+    if (!editing && page === 7) {
+      play(world.sound, "win");
+      setPage(8);
+      return;
+    }
     update({ onboarded: true });
     go(editing ? "profile" : "products");
     setEditing(false);
@@ -1375,6 +1619,9 @@ export default function App() {
       window.confirm("Reset your local LastBite demo and return to onboarding?")
     ) {
       clear();
+      setReplay(false);
+      setPage(0);
+      setLogin(false);
       setProfile({ ...DEFAULT_PROFILE });
       setFoods(makeDemoFoods());
       k.patch(defaults);
@@ -1389,14 +1636,49 @@ export default function App() {
     <Kitchen.Provider value={k}>
       <div className="app-shell">
         {screen === "onboarding" ? (
-          <Onboarding
-            profile={profile}
-            update={update}
-            step={step}
-            setStep={setStep}
-            finish={finish}
-            editing={editing}
-          />
+          !editing && page === 6 ? (
+            <Account
+              login={login}
+              back={() => setPage(returnPage)}
+              enter={(demo, name) => {
+                if (name) update({ name });
+                setPage(demo ? 8 : 7);
+                if (demo) play(world.sound, "win");
+              }}
+            />
+          ) : !editing && page !== 7 ? (
+            <Story
+              key={page}
+              replay={replay}
+              page={page}
+              jump={(n, sign = false) => {
+                if (page === 8) {
+                  if (n === 7) {
+                    setPage(7);
+                    return;
+                  }
+                  return finish();
+                }
+                if (replay && n === 6) {
+                  setReplay(false);
+                  go("profile");
+                  return;
+                }
+                if (n === 6) remember(page);
+                setLogin(sign);
+                setPage(n);
+              }}
+            />
+          ) : (
+            <Onboarding
+              profile={profile}
+              update={update}
+              step={step}
+              setStep={(n) => (n < 0 ? setPage(6) : setStep(n))}
+              finish={finish}
+              editing={editing}
+            />
+          )
         ) : (
           <>
             <div className="prototype-banner">
@@ -1444,6 +1726,11 @@ export default function App() {
                 onAssistant={() => setAssistant(true)}
                 saved={saved}
                 streak={streak}
+                onReplay={() => {
+                  setReplay(true);
+                  setPage(0);
+                  go("onboarding");
+                }}
                 onReset={onReset}
               />
             )}

@@ -4,6 +4,7 @@ import type { Food, Profile } from "./domain";
 const KEY = "lastbite-demo-v2";
 export type Persisted = {
   world?: World;
+  setup?: { page: number; step: number };
   profile: Profile;
   foods: Food[];
   saved: number;

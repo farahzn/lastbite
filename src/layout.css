@@ -1,17 +1,13 @@
 :root {
   --gap: clamp(12px, 1.3vw, 20px);
   --inset: clamp(16px, 3vw, 32px);
-  --reading: 46rem;
-  --page: 76rem;
-  --columns-gap: clamp(28px, 4vw, 60px);
-  --rail: calc(
-    (min(100%, var(--page)) - 2 * var(--space) - var(--columns-gap)) * 0.45
-  );
+  --reading: 45rem;
+  --page: 45rem;
   --control: 44px;
   --nav-space: calc(132px + env(safe-area-inset-bottom));
   --line: 1px solid var(--edge);
   scroll-padding-block: var(--gap) var(--nav-space);
-  scrollbar-gutter: stable;
+  scrollbar-width: none;
 }
 html:has(dialog[open]) {
   overflow: hidden;
@@ -161,24 +157,6 @@ html:has(dialog[open]) {
   line-height: 1.2;
 }
 @media (min-width: 900px) {
-  .home ~ .nav {
-    width: var(--rail);
-    inset-inline-start: calc(
-      (100% - min(100%, var(--page))) / 2 + var(--space)
-    );
-    inset-inline-end: auto;
-    margin-inline: 0;
-  }
-  .home ~ .nav .nav-side {
-    padding-inline: 10px;
-  }
-
-  .home {
-    display: grid;
-    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-    column-gap: var(--columns-gap);
-    align-items: start;
-  }
   .home .home-header {
     grid-column: 1/-1;
     margin-block: 0 clamp(20px, 2.4vw, 34px);
@@ -292,18 +270,6 @@ html:has(dialog[open]) {
   }
   .dashboard .links {
     margin-top: 12px;
-  }
-}
-@media (min-width: 900px) and (min-height: 720px) {
-  .home-tools {
-    position: sticky;
-    top: var(--gap);
-  }
-}
-@media (min-width: 700px) and (max-width: 899px) {
-  .home,
-  .app-shell:has(.home) .prototype-banner {
-    max-width: 46rem;
   }
 }
 @media (max-width: 420px) {
