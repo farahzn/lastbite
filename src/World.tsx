@@ -1,4 +1,4 @@
-import { useDialog } from "./dialog";
+import { Overlay } from "./Overlay";
 import { Ingredient } from "./Ingredient";
 import { amount, dateHint, benefits, method } from "./kitchen";
 import { createContext, useContext, useState, useEffect } from "react";
@@ -102,7 +102,7 @@ export function useKitchen(
   const [arrival, arrive] = useState<Food>();
   useEffect(() => {
     if (!arrival) return;
-    document.querySelector(".home")?.scrollTo(0, 0);
+
     const id = setTimeout(() => arrive(undefined), 2400);
     return () => clearTimeout(id);
   }, [arrival]);
@@ -331,11 +331,8 @@ export function Dashboard() {
               ? "✓ " + first.uses.join(" · ")
               : "Review dates, share or preserve"}
           </span>
-          <i>↗</i>
         </button>
-        <button onClick={() => open("Food Rescue")}>
-          More rescue options ›
-        </button>
+        <button onClick={() => open("Food Rescue")}>More options</button>
       </div>
       <div className="links">
         {(["Shopping", "Missing", "Nourish"] as const).map((s, i) => (
@@ -409,8 +406,8 @@ function Edit({ f, back }: { f: Food; back?: () => void }) {
       {!back && !f.used && daysUntil(f.expiry) >= 0 && (
         <>
           {r && (
-            <button className="yes" onClick={() => meal(r)}>
-              {r.name} · {r.time} min ›
+            <button className="primary" onClick={() => meal(r)}>
+              {r.name} · {r.time} min
             </button>
           )}
           <div className="quick">
@@ -469,7 +466,7 @@ function Edit({ f, back }: { f: Food; back?: () => void }) {
           />
         </label>
         <button
-          className="yes"
+          className="primary"
           disabled={!date}
           onClick={() => {
             update({ ...f, expiry: date, qty: n, used: !n });
@@ -501,9 +498,16 @@ function Edit({ f, back }: { f: Food; back?: () => void }) {
 export function Fact({ name }: { name: string }) {
   const { profile, have, open } = useK();
   return allowed(profile, name) && find(have, name) && facts[norm(name)] ? (
-    <button className="fact" onClick={() => open("Nourish")}>
-      Nourish · {facts[norm(name)]} ›
-    </button>
+    <aside className="fact">
+      <Ingredient name={name} />
+      <div>
+        <strong>Nourish · {benefits[norm(name)]}</strong>
+        <p>{facts[norm(name)]}</p>
+        <button type="button" className="text" onClick={() => open("Nourish")}>
+          Explore benefits →
+        </button>
+      </div>
+    </aside>
   ) : null;
 }
 function Nourish() {
@@ -532,7 +536,7 @@ function Nourish() {
             <b>{benefits[norm(f.name)]}</b>
             <p>{facts[norm(f.name)]}</p>
             <button onClick={() => (r ? meal(r) : open("Inventory check", f))}>
-              {r ? r.name + " · " + r.time + " min" : "Plan to use or preserve"}
+              {r ? r.name + " · " + r.time + " min" : "Make a plan"}
             </button>
           </article>
         );
@@ -640,7 +644,7 @@ function Meal({ r }: { r: Recipe }) {
               find(have, alt) &&
               !used.some((f) => same(f.name, alt)) && (
                 <button
-                  className="yes"
+                  className="primary"
                   onClick={() => {
                     set({ ...subs, [u]: alt });
                     play(world.sound, "snap");
@@ -691,7 +695,7 @@ function Meal({ r }: { r: Recipe }) {
               </div>
             ))}
             <button
-              className="yes"
+              className="primary"
               disabled={!Object.values(amounts).some(Boolean)}
               onClick={() => {
                 const key = used
@@ -710,7 +714,7 @@ function Meal({ r }: { r: Recipe }) {
           </>
         ) : (
           <button
-            className="yes"
+            className="primary"
             onClick={() => {
               start(true);
               requestAnimationFrame(() =>
@@ -720,14 +724,22 @@ function Meal({ r }: { r: Recipe }) {
               );
             }}
           >
-            I made this · review ingredients
+            I made this
           </button>
         ))}
       {other ? (
-        <button onClick={() => meal(other)}>No purchases · {other.name}</button>
+        <div className="alternative">
+          <div>
+            <small>No extra shopping</small>
+            <strong>{other.name}</strong>
+          </div>
+          <button className="secondary" onClick={() => meal(other)}>
+            Try another meal
+          </button>
+        </div>
       ) : (
-        <button onClick={() => open("Food Rescue")}>
-          Other rescue options
+        <button className="text" onClick={() => open("Food Rescue")}>
+          More options →
         </button>
       )}
       {used[0] && <Fact name={used[0].name} />}
@@ -823,7 +835,7 @@ function Shopping({ duplicate }: { duplicate: boolean }) {
             </div>
           ))}
           <button
-            className="yes"
+            className="primary"
             onClick={() => {
               if (daysUntil(hit.expiry) < 0) {
                 correct(hit);
@@ -845,7 +857,7 @@ function Shopping({ duplicate }: { duplicate: boolean }) {
         </article>
       )}
       <button
-        className={hit ? "" : "yes"}
+        className={hit ? "secondary" : "primary"}
         disabled={
           !name ||
           (!duplicate &&
@@ -865,7 +877,7 @@ function Shopping({ duplicate }: { duplicate: boolean }) {
       </button>
       {hit && (
         <button className="text" onClick={() => correct(hit)}>
-          My inventory isn’t correct ›
+          Correct inventory
         </button>
       )}
       {!duplicate && (
@@ -923,7 +935,7 @@ function Shopping({ duplicate }: { duplicate: boolean }) {
               )}
               {x.bought && (
                 <label>
-                  Picked up · enter label date
+                  Enter label date to add to inventory
                   <input
                     type="date"
                     value={dates["date:" + x.name] || ""}
@@ -937,7 +949,7 @@ function Shopping({ duplicate }: { duplicate: boolean }) {
           ))}
           {!!checked.length && (
             <button
-              className="yes"
+              className="primary"
               disabled={checked.some((x) => !dates["date:" + x.name])}
               onClick={() => {
                 const additions = checked.map((x) => ({
@@ -951,7 +963,7 @@ function Shopping({ duplicate }: { duplicate: boolean }) {
                 receive(additions);
               }}
             >
-              Confirm purchases & add to inventory
+              Confirm purchases
             </button>
           )}
           <details>
@@ -963,7 +975,7 @@ function Shopping({ duplicate }: { duplicate: boolean }) {
                   {amount(f.name, qty(f))}
                   <small>{dateHint(f)}</small>
                 </span>
-                ›
+                 ›
               </button>
             ))}
           </details>
@@ -1016,7 +1028,7 @@ export function Notices() {
           },
         ]
       : []),
-    ...(f ? [{ text: facts[norm(f.name)], act: () => open("Nourish") }] : []),
+    ...(f ? [{ text: facts[norm(f.name)], ingredient: f.name }] : []),
     { text: "Bumi · " + stages[level], act: () => open("My planet") },
   ];
   return (
@@ -1061,11 +1073,15 @@ export function Notices() {
         ? "Suggestions paused"
         : quiet(world)
           ? "Quiet hours active"
-          : options.slice(0, world.limit || undefined).map((o) => (
-              <button key={o.text} onClick={o.act}>
-                {o.text} ›
-              </button>
-            ))}
+          : options.slice(0, world.limit || undefined).map((o) =>
+              o.ingredient ? (
+                <Fact key={o.text} name={o.ingredient} />
+              ) : (
+                <button key={o.text} onClick={o.act}>
+                  {o.text} ›
+                </button>
+              ),
+            )}
       <h3>Inventory dates</h3>
     </section>
   );
@@ -1086,7 +1102,7 @@ export function PanelView() {
     message,
     open,
   } = useK();
-  const ref = useDialog(() => show(null));
+
   const f = foods.find((x) => x.id === selected),
     missing =
       ideas.find(
@@ -1101,29 +1117,30 @@ export function PanelView() {
     big = win && thresholds.includes(world.wins.length),
     shared = message.startsWith("Shared");
   return (
-    <dialog
-      ref={ref}
-      aria-label={panel === "Duplicate" ? "Already at home" : panel || ""}
+    <Overlay
+      onClose={() => show(null)}
       className={"tools drawer " + (win ? "party " : "") + (big ? "major" : "")}
+      title={
+        win
+          ? big
+            ? "New growth!"
+            : "Action recorded"
+          : panel === "Duplicate"
+            ? "Already at home"
+            : panel === "My planet"
+              ? "My Planet"
+              : panel === "Done"
+                ? "All set"
+                : panel || ""
+      }
+      size={
+        panel === "Done" || panel === "Inventory check"
+          ? "small"
+          : panel === "Nourish"
+            ? "wide"
+            : "regular"
+      }
     >
-      <div className="line">
-        <h3>
-          {win
-            ? big
-              ? "New growth!"
-              : "Action recorded"
-            : panel === "Duplicate"
-              ? "Already at home"
-              : panel === "My planet"
-                ? "My Planet"
-                : panel === "Done"
-                  ? "All set"
-                  : panel}
-        </h3>
-        <button aria-label="Close" onClick={() => show(null)}>
-          ✕
-        </button>
-      </div>
       {panel === "My planet" && <Planet />}
       {(win || panel === "Done") && (
         <div className="center celebration">
@@ -1192,7 +1209,7 @@ export function PanelView() {
               </small>
             </>
           )}
-          <button className="yes" onClick={() => show(null)}>
+          <button className="primary" onClick={() => show(null)}>
             {win ? "Continue" : "Back to kitchen"}
           </button>
         </div>
@@ -1218,15 +1235,30 @@ export function PanelView() {
             .filter((x) => !x.used)
             .sort((a, b) => a.expiry.localeCompare(b.expiry))
             .map((x) => (
-              <button key={x.id} onClick={() => open("Inventory check", x)}>
+              <button
+                className="grocery"
+                key={x.id}
+                onClick={() => open("Inventory check", x)}
+              >
                 <Ingredient name={x.name} />
-                {amount(x.name, qty(x))} · {dateHint(x)} {x.plan}{" "}
-                {x.preserved ? "Preserved" : ""} ›
+                <span>
+                  {amount(x.name, qty(x))}
+                  <small>
+                    {dateHint(x)} {x.plan} {x.preserved ? "Preserved" : ""}
+                  </small>
+                </span>
+                <i aria-hidden="true" className="ms">
+                  chevron_right
+                </i>
               </button>
             ))}
         </>
       )}
-      {panel === "Nourish" && <Nourish />}
+      {panel === "Nourish" && (
+        <div className="benefit-grid">
+          <Nourish />
+        </div>
+      )}
       {(panel === "Shopping" || panel === "Duplicate") && (
         <Shopping duplicate={panel === "Duplicate"} />
       )}
@@ -1242,7 +1274,7 @@ export function PanelView() {
           )}
         </>
       )}
-    </dialog>
+    </Overlay>
   );
 }
 

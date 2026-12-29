@@ -8,35 +8,18 @@
   font-family: "Onest Variable", system-ui, sans-serif;
   --enter: 300ms cubic-bezier(0.2, 0.8, 0.25, 1.15);
 }
-.app-shell {
-  min-height: 0;
-}
-.home-header {
-  margin-bottom: 14px;
-}
 .dashboard,
-.tools,
-.browse,
-.fact {
+.tools {
   font-size: 15px;
   overflow-wrap: anywhere;
 }
 .dashboard button,
-.tools button,
-.browse,
-.fact {
+.tools button {
   border: 0;
   color: inherit;
   background: transparent;
-  transition:
-    transform 0.17s,
-    background 0.2s;
   min-height: 44px;
   font-weight: 650;
-}
-:is(.dashboard, .tools) button:active,
-.browse:active {
-  transform: scale(0.97);
 }
 .buddy {
   display: flex;
@@ -121,19 +104,6 @@
   font-size: 13px;
   font-weight: 450;
 }
-.rescue i {
-  position: absolute;
-  top: 17px;
-  right: 15px;
-  background: var(--lime);
-  color: var(--ink);
-  width: 38px;
-  line-height: 38px;
-  font-size: 23px;
-  border-radius: 50%;
-  text-align: center;
-  font-style: normal;
-}
 .rescue button + button {
   border-top: 1px solid #fff3;
   padding: 12px 18px;
@@ -157,37 +127,6 @@
 .links button:last-child {
   background: var(--green);
 }
-.browse,
-.fact {
-  width: 100%;
-  text-align: left;
-  font-size: 14px;
-  margin: 5px 0;
-}
-.fact {
-  background: var(--green);
-  padding: 12px;
-  border-radius: 16px;
-}
-.tools {
-  color: var(--ink);
-  line-height: 1.4;
-}
-.drawer {
-  width: min(850px, 100%);
-  margin: auto auto 0;
-  border: none;
-  border-radius: 28px 28px 0 0;
-  max-height: 91dvh;
-  background: var(--canvas);
-  padding: 16px clamp(18px, 5vw, 46px) max(32px, env(safe-area-inset-bottom));
-  overscroll-behavior: contain;
-}
-.drawer::backdrop {
-  background: #17161080;
-}
-.drawer[open],
-.bottom-sheet,
 .food-row {
   animation: rise var(--enter);
 }
@@ -204,21 +143,6 @@
 .tools p {
   margin: 10px 0 14px;
   color: var(--muted);
-}
-.tools button,
-.tools summary,
-.tools select {
-  background: var(--neutral);
-  padding: 12px 15px;
-  border-radius: 16px;
-  width: 100%;
-  margin: 4px 0;
-  cursor: pointer;
-}
-.tools .yes,
-.tools [aria-pressed="true"] {
-  background: var(--lime);
-  color: var(--ink);
 }
 .tools input:not([type="checkbox"]) {
   background: white;
@@ -271,16 +195,6 @@
 .center small {
   display: block;
   margin-bottom: 24px;
-}
-.drawer.party {
-  max-height: 100dvh;
-  height: 100dvh;
-  border-radius: 0;
-  background: radial-gradient(circle at 50% 34%, #fffbdd, #dcf6e5 48%, #bee9ff);
-}
-.party .center {
-  margin: 5vh auto 0;
-  max-width: 470px;
 }
 .party b,
 .wave,
@@ -345,38 +259,6 @@
     transition: none !important;
     scroll-behavior: auto !important;
   }
-}
-.options .check-floating {
-  position: static;
-  min-height: 44px;
-  font-size: 13px;
-  padding: 0 12px;
-  box-shadow: none;
-  background: var(--neutral);
-}
-.options {
-  margin: 8px 0;
-}
-.options .browse {
-  font-size: 13px;
-  flex: 1;
-}
-.home.scroll-screen {
-  padding-bottom: 160px;
-}
-@supports (transition-behavior: allow-discrete) {
-  .drawer {
-    transition:
-      opacity 0.15s,
-      display 0.15s allow-discrete,
-      overlay 0.15s allow-discrete;
-  }
-  .drawer:not([open]) {
-    opacity: 0;
-  }
-}
-.drawer {
-  max-width: 100%;
 }
 .ms {
   max-width: 1em;
