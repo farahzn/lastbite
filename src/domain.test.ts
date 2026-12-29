@@ -171,3 +171,44 @@ test("original seven growth thresholds survive streak inactivity", () => {
   assert.equal(run(old), 0);
   assert.equal(thresholds.filter((t) => old.length >= t).length, 4);
 });
+import { storageTip } from "./kitchen.ts";
+test("single potato gets timed cooked ideas and storage without raw suggestions", () => {
+  const potato = { id: "p", name: "Potato", qty: 1, expiry: toISO(2) };
+  const picks = (mode: number) =>
+    meals([potato], DEFAULT_PROFILE, mode, "all", "Potato");
+  assert.deepEqual(
+    picks(0)
+      .filter((r) => r.uses.every((u) => find([potato], u)))
+      .map((r) => r.name),
+    ["Crispy potato fries", "Potato wedges", "Pan-fried potato cubes"],
+  );
+  assert.equal(picks(1)[0].time, 15);
+  assert.deepEqual(picks(2), []);
+  assert.match(storageTip(potato), /Cook potatoes/);
+  assert.equal(meals([{ ...potato, qty: 0 }], DEFAULT_PROFILE, 0).length, 0);
+});
+test("batch size, diet, missing ingredients and lots guide potato recommendations", () => {
+  const p = { id: "p", name: "Potatoes", qty: 3, expiry: toISO(1) };
+  const large = { ...p, id: "other", qty: 8 };
+  const picks = meals(
+    [p, large],
+    DEFAULT_PROFILE,
+    0,
+    "all",
+    "Potatoes",
+    "other",
+  );
+  assert.equal(picks[0].name, "Family potato soup");
+  assert.equal(picks[0].source, "other");
+  assert.equal(picks[0].portion, 6);
+  const small = meals([p], DEFAULT_PROFILE, 0);
+  assert.ok(small[0].uses.length === 1);
+  assert.ok(
+    small.some((r) => r.name.includes("skillet") && r.uses.includes("Eggs")),
+  );
+  assert.ok(
+    !meals([p], { ...DEFAULT_PROFILE, allergies: ["Eggs"] }, 0).some((r) =>
+      r.uses.includes("Eggs"),
+    ),
+  );
+});

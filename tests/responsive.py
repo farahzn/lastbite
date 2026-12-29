@@ -44,10 +44,17 @@ def inspect(page, name, capture=False):
         page.screenshot(path=f"{OUT}/{name}-{page.viewport_size['width']}.png")
 
 
+def setup(page):
+    for name in ["Get started","Continue","Let's go","Continue with Google"]:
+        page.get_by_role("button",name=name,exact=True).click()
+    page.locator(".provider").click()
+    page.locator(".onboard input").fill("Sam")
+    for _ in range(8):
+        page.locator(".onboard-actions .primary").click()
+
 def matrix(page):
     page.goto(URL)
-    for name in ["Skip","Try the demo","Let's go"]:
-        page.get_by_role("button",name=name,exact=True).click()
+    setup(page)
     page.locator('.home').wait_for()
     errors=[]
     page.on('pageerror',lambda e: errors.append(str(e)))
@@ -97,8 +104,7 @@ def matrix(page):
 def interactions(browser):
     page=browser.new_page(viewport=dict(width=390,height=844),reduced_motion='reduce')
     page.goto(URL)
-    for name in ["Skip","Try the demo","Let's go"]:
-        page.get_by_role("button",name=name,exact=True).click()
+    setup(page)
     page.locator('.food-main').first.hover()
     assert page.locator('.food-main').first.evaluate("""e=>{
         let s=getComputedStyle(e);

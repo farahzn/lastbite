@@ -1,6 +1,6 @@
 import { Overlay } from "./Overlay";
 import { Ingredient } from "./Ingredient";
-import { amount, dateHint, benefits, method } from "./kitchen";
+import { recipeLabel, amount, dateHint, benefits, method } from "./kitchen";
 import { createContext, useContext, useState, useEffect } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { daysUntil } from "./domain";
@@ -562,7 +562,11 @@ function Meal({ r }: { r: Recipe }) {
   const [subs, set] = useState<Record<string, string>>({}),
     [counts, adjust] = useState<Record<string, number>>({}),
     [review, start] = useState(false);
-  const parts = r.uses.map((u) => find(have, subs[u] || u)),
+  const parts = r.uses.map((u, i) =>
+      i === 0 && r.source
+        ? have.find((f) => f.id === r.source)
+        : find(have, subs[u] || u),
+    ),
     missing = parts.filter((x) => !x).length;
   const other = ready.find((x) => x.name !== r.name);
   const used = parts.filter((f): f is Food => !!f);
@@ -570,7 +574,14 @@ function Meal({ r }: { r: Recipe }) {
     used.map((f) => [
       f.id,
       counts[f.id] ??
-        Math.min(qty(f), ["egg", "tomato"].includes(norm(f.name)) ? 2 : 1),
+        Math.min(
+          qty(f),
+          f.id === r.source
+            ? (r.portion ?? 1)
+            : ["egg", "tomato"].includes(norm(f.name))
+              ? 2
+              : 1,
+        ),
     ]),
   );
   return (
@@ -585,7 +596,8 @@ function Meal({ r }: { r: Recipe }) {
         />
         <div>
           <small>
-            {r.time} MIN · {r.cold ? "NO COOKING" : "MEAL IDEA"}
+            {recipeLabel(r)}
+            {r.cold ? " · No cooking" : ""}
           </small>
           <h2>{r.name}</h2>
         </div>
@@ -595,7 +607,11 @@ function Meal({ r }: { r: Recipe }) {
         style={{
           gridTemplateColumns:
             "repeat(" +
-            (parts.length === 2 || parts.length === 4 ? 2 : 3) +
+            (parts.length === 1
+              ? 1
+              : parts.length === 2 || parts.length === 4
+                ? 2
+                : 3) +
             ",minmax(0,1fr))",
         }}
       >
@@ -609,7 +625,7 @@ function Meal({ r }: { r: Recipe }) {
             }
           >
             <Ingredient name={subs[u] || u} />
-            <b>{subs[u] || u}</b>
+            <b>{i === 0 && r.portion ? amount(u, r.portion) : subs[u] || u}</b>
             <small>
               {subs[u]
                 ? "Replaces " + u
@@ -671,6 +687,8 @@ function Meal({ r }: { r: Recipe }) {
           </div>
         );
       })}
+      {r.pantry && <p>Pantry staples · {r.pantry}</p>}
+      {r.optional && <p>Optional · {r.optional}</p>}
       <p>{method(r)}</p>
       <small>
         {used.length > 0 &&

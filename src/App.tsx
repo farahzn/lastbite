@@ -13,12 +13,21 @@ import {
   Fact,
   Notices,
 } from "./World";
-import { meals, qty, amount, dateHint, run, defaults, find } from "./kitchen";
+import {
+  storageTip,
+  recipeLabel,
+  meals,
+  qty,
+  amount,
+  dateHint,
+  run,
+  defaults,
+  find,
+} from "./kitchen";
 import { useLayoutEffect, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
   ALLERGIES,
-  DEFAULT_PROFILE,
   DIETS,
   FOOD_DETAILS,
   FUN,
@@ -32,7 +41,7 @@ import {
   toISO,
 } from "./domain";
 import type { Audience, Food, Profile, Screen, Sheet, Recipe } from "./domain";
-import { clear, load, save } from "./store";
+import { clear, load, save, freshProfile } from "./store";
 const MS = ({
   name,
   className = "",
@@ -577,24 +586,31 @@ function RecipeCard({ recipe }: { recipe: Recipe }) {
       <div className="recipe-head">
         <div>
           <b>{recipe.name}</b>
+          <small>{recipeLabel(recipe)}</small>
           <small>{recipe.note}</small>
         </div>
-        <span className="time-pill">{recipe.time} min</span>
       </div>
       <div className="ingredients">
         {recipe.uses.map((u) => {
-          const food = find(k.have, u);
+          const food =
+            u === recipe.uses[0] && recipe.source
+              ? k.have.find((f) => f.id === recipe.source)
+              : find(k.have, u);
           const key = food ? groupFor(daysUntil(food.expiry)).key : "w3";
           return (
             <span key={u} className="ingredient">
               <Ingredient name={u} />
               <i className={`dot ${key}`} />
-              {u}
+              {recipe.portion && u === recipe.uses[0]
+                ? amount(u, recipe.portion)
+                : u}
               {!food ? " · Missing" : ""}
             </span>
           );
         })}
       </div>
+      {recipe.pantry && <small>Pantry staples · {recipe.pantry}</small>}
+      {recipe.optional && <small>Optional · {recipe.optional}</small>}
       {isTreat && (
         <>
           <div className="fun-copy">
@@ -670,7 +686,7 @@ function RecipesSheet({
   onDetails: () => void;
 }) {
   const k = useK();
-  let recipes = meals(foods, profile, k.mode, audience, item?.name);
+  let recipes = meals(foods, profile, k.mode, audience, item?.name, item?.id);
   if (party) recipes = recipes.filter((r) => r.treat);
   return (
     <Overlay
@@ -717,10 +733,20 @@ function RecipesSheet({
       <p className="recipe-context">
         {audience === "kids"
           ? `Example portions for kids ${profile.kids.length ? `aged ${profile.kids.join(" & ")}` : ""}.`
-          : `Sample ideas for: ${profile.diet.join(", ").toLowerCase()}.`}{" "}
+          : `Meal ideas for ${profile.diet.join(", ").toLowerCase() || "your household"}.`}{" "}
         Check labels for allergens and dietary needs. Nutrition figures are
         illustrative.
       </p>
+      {item && (
+        <p className="storageHint">
+          <b>Storage</b> · {storageTip(item)}
+        </p>
+      )}
+      {k.mode === 1 && recipes[0]?.time > 10 && (
+        <p className="storageHint">
+          Closest match · This takes a little longer than 10 minutes.
+        </p>
+      )}
       <div className="recipe-stack">
         {recipes.length ? (
           recipes.map((r) => (
@@ -728,8 +754,14 @@ function RecipesSheet({
           ))
         ) : (
           <p className="muted">
-            No meal matches this selection yet. Check storage guidance or try
-            another cooking mode.
+            {k.mode === 2
+              ? "No suitable no-cook option. Switch to Normal for cooked ideas, or make a storage plan."
+              : "Check product dates and household preferences, or plan what to keep for later."}
+            {k.mode !== 0 && (
+              <button className="text" onClick={() => k.change(0)}>
+                Show Normal options
+              </button>
+            )}
             <button className="text" onClick={() => k.open("Food Rescue")}>
               More options →
             </button>
@@ -875,6 +907,7 @@ function ProfileScreen({
   onAssistant,
   saved,
   streak,
+  onSignOut,
   onReplay,
   onReset,
 }: {
@@ -884,6 +917,7 @@ function ProfileScreen({
   onAssistant: () => void;
   saved: number;
   streak: number;
+  onSignOut: () => void;
   onReplay: () => void;
   onReset: () => void;
 }) {
@@ -1010,6 +1044,9 @@ function ProfileScreen({
       </div>
       <button className="dashed" onClick={onReplay}>
         Replay introduction
+      </button>
+      <button className="dashed" onClick={onSignOut}>
+        Sign out
       </button>
       <button className="reset" onClick={onReset}>
         Reset prototype to original demo
@@ -1524,13 +1561,17 @@ export default function App() {
   const [initial] = useState(load);
   const [profile, setProfile] = useState<Profile>(initial.profile);
   const [foods, setFoods] = useState<Food[]>(initial.foods);
+  const [signedIn, session] = useState(!!initial.signedIn);
+  const [welcoming, welcome] = useState(false);
   const [screen, setScreen] = useState<Screen>(
-    profile.onboarded ? "products" : "onboarding",
+    signedIn && profile.onboarded ? "products" : "onboarding",
   );
   const [step, setStep] = useState(initial.setup?.step ?? 0);
   const [returnPage, remember] = useState(0);
-  const [page, setPage] = useState(initial.setup?.page ?? 0),
-    [login, setLogin] = useState(false),
+  const [page, setPage] = useState(
+      initial.setup?.page ?? (profile.onboarded ? 3 : 0),
+    ),
+    [login, setLogin] = useState(profile.onboarded && !signedIn),
     [replay, setReplay] = useState(false);
   const [editing, setEditing] = useState(false);
   const [sheet, setSheet] = useState<Sheet>(null);
@@ -1555,9 +1596,10 @@ export default function App() {
         saved,
         streak,
         world,
+        signedIn,
         setup: profile.onboarded ? undefined : { page, step },
       }),
-    [profile, foods, saved, streak, world, page, step],
+    [profile, foods, saved, streak, world, page, step, signedIn],
   );
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
@@ -1589,10 +1631,9 @@ export default function App() {
     go("onboarding");
   };
   const finish = () => {
-    if (!editing && page === 7) {
-      play(world.sound, "win");
-      setPage(8);
-      return;
+    if (!editing) {
+      play(world.sound, "soft");
+      welcome(true);
     }
     update({ onboarded: true });
     go(editing ? "profile" : "products");
@@ -1619,10 +1660,13 @@ export default function App() {
       window.confirm("Reset your local LastBite demo and return to onboarding?")
     ) {
       clear();
+      session(false);
+      remember(0);
+      welcome(false);
       setReplay(false);
       setPage(0);
       setLogin(false);
-      setProfile({ ...DEFAULT_PROFILE });
+      setProfile(freshProfile());
       setFoods(makeDemoFoods());
       k.patch(defaults);
       k.change(0);
@@ -1634,37 +1678,40 @@ export default function App() {
   };
   return (
     <Kitchen.Provider value={k}>
-      <div className="app-shell">
+      <div
+        className={"app-shell" + (welcoming ? " welcoming" : "")}
+        onAnimationEnd={(e) => {
+          if ((e.target as HTMLElement).classList.contains("buddy"))
+            welcome(false);
+        }}
+      >
         {screen === "onboarding" ? (
-          !editing && page === 6 ? (
+          !editing && page === 3 ? (
             <Account
               login={login}
               back={() => setPage(returnPage)}
-              enter={(demo, name) => {
+              enter={(name) => {
+                session(true);
+                if (profile.onboarded) {
+                  go("products");
+                  return;
+                }
                 if (name) update({ name });
-                setPage(demo ? 8 : 7);
-                if (demo) play(world.sound, "win");
+                setPage(4);
               }}
             />
-          ) : !editing && page !== 7 ? (
+          ) : !editing && page !== 4 ? (
             <Story
               key={page}
               replay={replay}
               page={page}
               jump={(n, sign = false) => {
-                if (page === 8) {
-                  if (n === 7) {
-                    setPage(7);
-                    return;
-                  }
-                  return finish();
-                }
-                if (replay && n === 6) {
+                if (replay && n === 3) {
                   setReplay(false);
                   go("profile");
                   return;
                 }
-                if (n === 6) remember(page);
+                if (n === 3) remember(page);
                 setLogin(sign);
                 setPage(n);
               }}
@@ -1674,7 +1721,7 @@ export default function App() {
               profile={profile}
               update={update}
               step={step}
-              setStep={(n) => (n < 0 ? setPage(6) : setStep(n))}
+              setStep={(n) => (n < 0 ? setPage(3) : setStep(n))}
               finish={finish}
               editing={editing}
             />
@@ -1729,6 +1776,14 @@ export default function App() {
                 onReplay={() => {
                   setReplay(true);
                   setPage(0);
+                  go("onboarding");
+                }}
+                onSignOut={() => {
+                  session(false);
+                  setReplay(false);
+                  setLogin(true);
+                  remember(0);
+                  setPage(3);
                   go("onboarding");
                 }}
                 onReset={onReset}

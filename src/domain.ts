@@ -3,7 +3,7 @@ export type Audience = 'all' | 'kids';
 export type Sheet = null | 'recipes' | 'item' | 'barcode-result' | 'produce-result' | 'add-item';
 export interface Food { id: string; name: string; expiry: string; used?: boolean; qty?:number; plan?:string; preserved?:boolean; }
 export interface Profile { name: string; adults: number; kids: number[]; diet: string[]; allergies: string[]; cookTime: string; shop: string; skill: string; goals: string[]; onboarded: boolean; reminder: boolean; }
-export interface Recipe { cold?:boolean; name: string; time: number; uses: string[]; kcal: number; protein: number; highlight: string; note: string; treat?: boolean; }
+export interface Recipe { kind?:"Quick bite"|"Snack"|"Side dish"|"Meal"; source?:string; portion?:number; pantry?:string; optional?:string; cold?:boolean; name: string; time: number; uses: string[]; kcal: number; protein: number; highlight: string; note: string; treat?: boolean; }
 export interface ExpiryGroup { key: string; max: number; label: string; emoji: string; }
 export const GROUPS: ExpiryGroup[] = [
   { key: 'd1', max: 1, label: 'Check today or tomorrow', emoji: '😱' },

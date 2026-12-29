@@ -87,6 +87,7 @@ export function allowed(p: Profile, name: string) {
   const milk = /milk|yogurt|cream|cheese|pudding|pizza/i.test(name),
     egg = /egg|pizza|pudding/i.test(name);
   return !(
+    (p.diet.includes("Low sugar") && /pudding|marshmallow/i.test(name)) ||
     (milk &&
       (p.allergies.includes("Milk / lactose") || p.diet.includes("Vegan"))) ||
     (egg && (p.allergies.includes("Eggs") || p.diet.includes("Vegan"))) ||
@@ -200,14 +201,276 @@ const extras = [
     "Wash, cut into florets and steam until tender.",
   ),
 ];
+export function storageTip(f: Food) {
+  if (daysUntil(f.expiry) < 0)
+    return "Check the label before use. Never eat food past a use-by date. Discard if uncertain.";
+  switch (norm(f.name)) {
+    case "potato":
+      return "Cook potatoes before eating. Keep whole potatoes in a cool, dark, well-ventilated place. Discard green or badly sprouted ones.";
+    case "egg":
+      return "Keep eggs refrigerated in their carton. Cook until the whites and yolks are firm.";
+    case "spinach":
+    case "broccoli":
+      return "Keep dry and refrigerated. Wash before use. Blanch and freeze spare greens before their use-by date.";
+    case "tomato":
+      return "Refrigerate cut tomatoes promptly in a covered container. Freeze ripe tomatoes for a cooked sauce.";
+    case "milk":
+    case "cheese":
+    case "greek yogurt":
+    case "yogurt":
+      return "Keep refrigerated and follow the use-by date and instructions after opening.";
+    case "frozen pizza":
+      return "Keep frozen and cook thoroughly according to the package directions.";
+    default:
+      return "Check storage instructions and use-by dates. Freeze before the use-by date only if the label allows it.";
+  }
+}
+export function recipeLabel(r: Recipe) {
+  return (
+    (r.kind ?? (r.treat ? "Snack" : r.cold ? "Quick bite" : "Meal")) +
+    " · " +
+    r.time +
+    " min"
+  );
+}
+function preparations(f: Food): Recipe[] {
+  const n = qty(f),
+    key = norm(f.name);
+  const idea = (
+    name: string,
+    time: number,
+    note: string,
+    kind: Recipe["kind"] = "Side dish",
+    extra: string[] = [],
+    cold = false,
+    pantry?: string,
+    optional?: string,
+  ): Recipe => ({
+    ...simple(name, [f.name, ...extra], time, note, cold),
+    kind,
+    pantry,
+    optional,
+    source: f.id,
+    portion: 1,
+  });
+  if (key === "potato") {
+    const batch =
+      n === 1
+        ? [
+            idea(
+              "Crispy potato fries",
+              30,
+              "Scrub and cut into thin sticks. Toss with oil and bake at 210°C until golden and cooked through.",
+              "Quick bite",
+              [],
+              false,
+              "Cooking oil",
+              "Paprika",
+            ),
+            idea(
+              "Potato wedges",
+              35,
+              "Scrub, cut into wedges and roast at 210°C until tender.",
+              "Side dish",
+              [],
+              false,
+              "Cooking oil",
+              "Rosemary",
+            ),
+            idea(
+              "Pan-fried potato cubes",
+              15,
+              "Scrub and dice finely. Cover and pan-fry in a little oil, stirring until fully tender.",
+              "Quick bite",
+              [],
+              false,
+              "Cooking oil",
+              "Chives",
+            ),
+          ]
+        : n <= 3
+          ? [
+              idea(
+                "Potato and egg skillet",
+                25,
+                "Scrub, dice and sauté the potatoes until tender. Add beaten eggs and cook until fully set.",
+                "Meal",
+                ["Eggs"],
+                false,
+                "Cooking oil",
+              ),
+              idea(
+                "Roasted potatoes",
+                35,
+                "Scrub and quarter the potatoes. Toss in oil and roast at 210°C until tender.",
+                "Side dish",
+                [],
+                false,
+                "Cooking oil",
+              ),
+              idea(
+                "Mashed potatoes",
+                20,
+                "Peel, cube and boil until soft. Drain and mash with a splash of the cooking water.",
+                "Side dish",
+                [],
+                false,
+                "Water",
+                "Olive oil",
+              ),
+            ]
+          : [
+              idea(
+                "Family potato soup",
+                35,
+                "Peel and dice the potatoes. Simmer in water until tender, then mash into the cooking liquid.",
+                "Meal",
+                [],
+                false,
+                "Water",
+                "Black pepper and herbs",
+              ),
+              idea(
+                "Tomato potato curry",
+                40,
+                "Soften chopped tomatoes with cumin and turmeric in oil. Add diced potatoes and water. Simmer until tender.",
+                "Meal",
+                ["Tomatoes"],
+                false,
+                "Oil, water, cumin and turmeric",
+              ),
+              idea(
+                "Family tray of roast potatoes",
+                45,
+                "Scrub and cube the potatoes. Spread in a single layer, drizzle with oil and roast at 210°C until fully cooked.",
+                "Side dish",
+                [],
+                false,
+                "Cooking oil",
+              ),
+            ];
+    return batch.map((r) => ({ ...r, portion: Math.min(n, 6) }));
+  }
+  switch (key) {
+    case "spinach":
+      return [
+        idea(
+          "Wilted spinach",
+          5,
+          "Wash spinach, steam with a splash of water until fully wilted and serve warm.",
+        ),
+      ];
+    case "egg":
+      return [
+        idea(
+          "Firm scrambled eggs",
+          7,
+          "Beat the eggs and stir gently in a non-stick pan until fully cooked.",
+          "Quick bite",
+        ),
+      ];
+    case "tomato":
+      return [
+        idea(
+          "Fresh tomato slices",
+          3,
+          "Wash, slice and serve on a small plate.",
+          "Side dish",
+          [],
+          true,
+          undefined,
+          "Fresh basil",
+        ),
+      ];
+    case "yogurt":
+    case "greek yogurt":
+      return [
+        idea(
+          "Chilled yogurt cup",
+          2,
+          "Spoon chilled, ready-to-eat yogurt into a bowl.",
+          "Snack",
+          [],
+          true,
+          undefined,
+          "Cinnamon",
+        ),
+      ];
+    case "cheese":
+      return [
+        idea(
+          "Cheese snack plate",
+          3,
+          "Slice ready-to-eat cheese into thin strips.",
+          "Snack",
+          [],
+          true,
+        ),
+      ];
+    case "milk":
+      return [
+        idea(
+          "Warm milk",
+          5,
+          "Warm pasteurised milk gently, stirring often. Cool to a comfortable temperature.",
+          "Quick bite",
+          [],
+          false,
+          undefined,
+          "Cinnamon",
+        ),
+      ];
+    case "chocolate pudding":
+      return [
+        idea(
+          "Chilled pudding cup",
+          2,
+          "Serve ready-to-eat pudding chilled as directed on the label.",
+          "Snack",
+          [],
+          true,
+        ),
+      ];
+    case "frozen pizza":
+      return [
+        idea(
+          "Oven pizza",
+          25,
+          "Bake from frozen as directed on the pack. Timing varies by product. Cook thoroughly.",
+          "Meal",
+        ),
+      ];
+    default:
+      return [];
+  }
+}
 export function meals(
   fs: Food[],
   p: Profile,
   mode: number,
   a: Audience = "all",
   name?: string,
+  selectedId?: string,
 ) {
   const have = stock(fs);
+  if (
+    name &&
+    !have.some(
+      (f) => same(f.name, name) && (!selectedId || f.id === selectedId),
+    )
+  )
+    return [];
+  const prep = have
+    .filter((f, i) =>
+      name
+        ? selectedId
+          ? selectedId === f.id
+          : same(f.name, name)
+        : have.findIndex((x) => same(x.name, f.name)) === i,
+    )
+    .flatMap(preparations);
+  const complete = (r: Recipe) => r.uses.every((u) => find(have, u));
+
   const score = (r: Recipe) =>
     r.uses.reduce((s, u) => {
       const f = find(have, u);
@@ -221,29 +484,40 @@ export function meals(
           : -100)
       );
     }, 0);
-  return [...RECIPES[a], ...extras]
-    .filter(
-      (r) =>
-        (!name || r.uses.some((u) => same(u, name))) &&
-        r.uses.every((u) => allowed(p, u)) &&
-        !(
-          p.allergies.includes("Gluten") &&
-          /pasta|toast|bread|pancake/i.test(r.name)
-        ) &&
-        !(
-          /marshmallow/i.test(r.name) &&
-          p.diet.some((d) => d !== "No restrictions")
-        ) &&
-        (!mode || (mode === 1 ? r.time <= 10 : r.cold)) &&
-        r.uses.some((u) => find(have, u)),
-    )
-    .sort((a, b) =>
-      mode
-        ? Number(score(b) >= 0) - Number(score(a) >= 0) ||
-          (mode === 1 ? Number(!!a.cold) - Number(!!b.cold) : 0) ||
-          a.time - b.time
-        : score(b) - score(a),
+  const eligible = [...RECIPES[a], ...extras, ...prep].filter(
+    (r) =>
+      (!name || r.uses.some((u) => same(u, name))) &&
+      r.uses.every((u) => allowed(p, u)) &&
+      !(
+        p.allergies.includes("Gluten") &&
+        /pasta|toast|bread|pancake/i.test(r.name)
+      ) &&
+      !(
+        /marshmallow/i.test(r.name) &&
+        p.diet.some((d) => d !== "No restrictions")
+      ) &&
+      (mode !== 2 || r.cold) &&
+      r.uses.some((u) => find(have, u)),
+  );
+  const exact = eligible.filter((r) => r.time <= 10);
+  const options =
+    mode !== 1 ? eligible : exact.some(complete) ? exact : eligible;
+  const ranked = options.sort((a, b) => {
+    const availability = Number(complete(b)) - Number(complete(a));
+    if (availability) return availability;
+    if (mode === 1)
+      return Number(!!a.cold) - Number(!!b.cold) || a.time - b.time;
+    if (name && norm(name) === "potato")
+      return Number(!!b.source) - Number(!!a.source);
+    if (mode === 2) return a.time - b.time;
+    return score(b) - score(a);
+  });
+  // When nothing quick can be made, show the nearest feasible time.
+  if (mode === 1 && ranked[0]?.time > 10)
+    return ranked.filter(
+      (r) => r.time === ranked[0].time && complete(r) === complete(ranked[0]),
     );
+  return ranked;
 }
 export function deduct(fs: Food[], amounts: Record<string, number>) {
   return fs.map((f) => {

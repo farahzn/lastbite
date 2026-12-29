@@ -139,22 +139,6 @@
   width: 100%;
   display: block;
 }
-.joined .floatFood {
-  left: 24%;
-  bottom: -3%;
-  transition:
-    left 0.7s,
-    bottom 0.7s,
-    top 0.7s;
-}
-.joined .right {
-  left: 56%;
-  top: 78%;
-}
-.joined .egg {
-  left: 40%;
-  bottom: -6%;
-}
 .storyCopy {
   max-width: 26rem;
   animation: arrive 0.32s ease-out;
@@ -333,34 +317,6 @@
   box-shadow: 0 0 12px 6px gold;
   animation: transfer 0.94s both;
 }
-.finale .sky b {
-  position: absolute;
-  inset: 0 49%;
-  display: grid;
-  justify-items: center;
-}
-.finale b i {
-  font: 30px serif;
-  color: #ff916a;
-  animation: confettiUp 1.45s both;
-}
-.finale b:nth-child(odd) i {
-  animation-delay: 0.18s;
-  color: #86b037;
-}
-@keyframes confettiUp {
-  from {
-    translate: 0 100px;
-    opacity: 0;
-  }
-  40% {
-    opacity: 1;
-  }
-  to {
-    translate: 0 -30px;
-    opacity: 0;
-  }
-}
 @keyframes transfer {
   50% {
     bottom: 59%;
@@ -411,7 +367,6 @@
 @media (hover: hover) and (pointer: fine) {
   :is(.story, .account, .assistant-bottom) button:hover {
     filter: brightness(0.93);
-    text-decoration: underline;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -429,4 +384,314 @@ main h1[tabindex="-1"]:focus {
 }
 .story .hello:focus-visible {
   border-radius: 50%;
+}
+.story {
+  min-height: min(100svh, 870px);
+  gap: clamp(6px, 1.3svh, 13px);
+}
+.story footer > span {
+  min-height: 44px;
+}
+.story .primary:is(:hover, :active, :focus),
+.app-shell .primary:is(:hover, :active, :focus) {
+  text-decoration: none;
+}
+.storyScene {
+  width: min(94%, 40svh, 375px);
+  min-width: min(175px, 90%);
+  margin: 0;
+}
+.waypoints {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  margin-block: 6px;
+}
+.waypoints i {
+  width: 7px;
+  height: 7px;
+  border-radius: 20px;
+  background: #d6d6c9;
+}
+.waypoints .current {
+  width: 22px;
+  background: #598537;
+}
+.meeting .hello {
+  animation: land 1s both;
+}
+.meeting .globe.greeting {
+  animation: none;
+}
+.meeting .globe.greeting .hand1 {
+  animation-delay: 1.55s;
+}
+.meeting .greeting .face {
+  animation: notice 2s both;
+}
+.welcoming .buddy {
+  animation: welcomeIn 0.85s var(--spring);
+}
+@keyframes welcomeIn {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+  }
+}
+@keyframes land {
+  0% {
+    translate: 0 -22%;
+    opacity: 0;
+  }
+  48% {
+    translate: 0 4%;
+    rotate: -4deg;
+  }
+  74% {
+    translate: 0 -3%;
+    rotate: 3deg;
+  }
+  100% {
+    translate: 0 0;
+  }
+}
+@keyframes notice {
+  0%,
+  30% {
+    translate: 0 5px;
+  }
+  48% {
+    translate: -9px 0;
+  }
+  72% {
+    translate: 8px -4px;
+  }
+}
+.valley,
+.miniKitchen {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  z-index: -1;
+}
+.growth > .globe {
+  width: 61%;
+  margin-top: 5%;
+}
+.wildflower {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: bloom 0.58s var(--spring) both;
+}
+.growth .rescued {
+  animation: usedUp 0.85s both;
+}
+@keyframes usedUp {
+  to {
+    opacity: 0;
+    scale: 0.2;
+  }
+}
+.growth .globe.celebrating {
+  animation: jump 0.8s var(--spring);
+}
+.miniKitchen {
+  background: #ffebcd;
+  border-radius: 22% 22% 12% 12%;
+  isolation: isolate;
+}
+.miniKitchen:before {
+  content: "";
+  position: absolute;
+  inset: 74% 0 0;
+  background: #f6cb98;
+  border-radius: 0 0 18% 18% / 0 0 45% 45%;
+}
+.fridge {
+  position: absolute;
+  inset: 7% 42% 12% 9%;
+  background: linear-gradient(
+    #e9ffff 44%,
+    #9aced0 44% 48%,
+    #ddf5f5 48% 85%,
+    #a1d3d5 85%
+  );
+  border: 8px solid #6ab8b6;
+  border-radius: 12%;
+}
+.door {
+  position: absolute;
+  inset: -3%;
+  border-radius: 11%;
+  background: linear-gradient(#79c9c4 46%, #4c9798 46% 48%, #79c9c4 48%);
+  transform-origin: left;
+  transform: scaleX(0.05);
+  animation: openDoor 1s 0.15s var(--ease) both;
+}
+.door:after {
+  content: "";
+  position: absolute;
+  right: 9%;
+  top: 20%;
+  width: 7%;
+  height: 19%;
+  background: white;
+  border-radius: 20px;
+}
+@keyframes openDoor {
+  from {
+    transform: scaleX(1);
+  }
+}
+.miniKitchen .foodArt {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.shelfMilk,
+.duplicate,
+.greens,
+.ripe,
+.salad {
+  position: absolute;
+  width: 20%;
+}
+.shelfMilk {
+  width: 39%;
+  left: 28%;
+  bottom: 16%;
+}
+.greens,
+.ripe {
+  top: 16%;
+  left: 14%;
+  opacity: 0;
+  animation: gather 3.4s 0.35s both;
+}
+.ripe {
+  left: 34%;
+  animation-delay: 0.51s;
+}
+.greens span,
+.duplicate small {
+  position: absolute;
+  white-space: nowrap;
+  top: -20%;
+  left: 50%;
+  translate: -50%;
+  background: #fffaf0;
+  border-radius: 14px;
+  padding: 4px 8px;
+  font-size: clamp(10px, 1.4svh, 13px);
+  font-weight: 650;
+}
+.greens span {
+  background: #ffd2b6;
+  animation: markDate 1.4s 1.1s both;
+}
+@keyframes markDate {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  30%,
+  70% {
+    opacity: 1;
+    scale: 1.1;
+  }
+}
+@keyframes gather {
+  0% {
+    opacity: 0;
+  }
+  22%,
+  62% {
+    opacity: 1;
+    scale: 1;
+  }
+  90%,
+  100% {
+    left: 43%;
+    top: 63%;
+    scale: 0.55;
+    opacity: 0;
+  }
+}
+.salad {
+  display: flex;
+  width: 34%;
+  left: 37%;
+  bottom: 8%;
+  animation: appear 0.6s 3.12s var(--spring) both;
+}
+.salad .foodArt {
+  width: 54%;
+}
+.salad:after {
+  content: "";
+  position: absolute;
+  inset: 55% -3% -10%;
+  background: #fff8e6;
+  border-top: 5px solid white;
+  border-radius: 6px 6px 65px 65px;
+}
+.duplicate {
+  right: 12%;
+  top: 19%;
+  animation: redirect 2s 3.6s both;
+}
+.duplicate small {
+  top: -32%;
+}
+@keyframes redirect {
+  0%,
+  100% {
+    opacity: 0;
+    translate: 30% 0;
+  }
+  35%,
+  73% {
+    opacity: 1;
+    translate: -5% 0;
+    rotate: 4deg;
+  }
+}
+.miniKitchen .globe {
+  position: absolute;
+  width: 32%;
+  right: 2%;
+  bottom: 16%;
+  animation: nod 0.9s 3.3s;
+}
+.miniKitchen .hand1 {
+  animation-delay: 3.3s;
+}
+@media (max-height: 700px) {
+  .story {
+    padding-block: 8px;
+    gap: 5px;
+  }
+  .storyScene {
+    width: min(34svh, 84%);
+  }
+  .storyCopy {
+    gap: 6px;
+  }
+  .storyCopy h1 {
+    font-size: 26px;
+  }
+  .storyCopy p {
+    font-size: 15px;
+  }
+  .story footer {
+    padding-top: 5px;
+    gap: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .growth .rescued,
+  .duplicate {
+    display: none;
+  }
 }

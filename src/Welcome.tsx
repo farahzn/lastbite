@@ -6,35 +6,87 @@ import { useK } from "./World";
 
 const stories = [
   [
-    "Make more of what you already have.",
-    "Good for you. Good for your little world.",
+    "Meet your little planet.",
+    "Hi, I’m Bumi! Together, we can make more of what you already have.",
   ],
   [
-    "Hi, I’m Bumi!",
-    "I’m your little planet. Take care of your food and I’ll grow along the way. Tap me to say hello!",
+    "More from what you have.",
+    "Find something delicious, remember what’s at home and make every ingredient count.",
   ],
   [
-    "Watch your little world grow.",
-    "Rescue food or avoid a duplicate purchase to help Bumi grow.",
-  ],
-  [
-    "Give spinach a second act.",
-    "The label date is tomorrow. What could you make with what’s at home?",
-  ],
-  [
-    "Another carton of milk?",
-    "Wait a second. You’ve already got one of those at home!",
-  ],
-  [
-    "A little leaf with a lot to give.",
-    "I’m spinach! I bring folate to the table. Your body uses it to make new cells.",
+    "Small actions. A growing world.",
+    "Make the most of your food and watch our little world grow.",
   ],
 ];
-const greetings = [
-  "Oh, hello there!",
-  "A little planet with big plans.",
-  "Ready when you are!",
-];
+function KitchenScene() {
+  return (
+    <div
+      className="miniKitchen"
+      role="img"
+      aria-label="Spinach nearing its label date joins tomatoes in a salad. A second carton of milk stays on the shelf."
+    >
+      <div className="fridge">
+        <div className="shelfMilk">
+          <Ingredient name="Milk" face />
+        </div>
+        <div className="door" />
+      </div>
+      <div className="greens">
+        <Ingredient name="Spinach" face />
+        <span>Tomorrow</span>
+      </div>
+      <div className="ripe">
+        <Ingredient name="Tomatoes" face />
+      </div>
+      <div className="salad">
+        <Ingredient name="Spinach" face />
+        <Ingredient name="Tomatoes" face />
+      </div>
+      <div className="duplicate">
+        <Ingredient name="Milk" face />
+        <small>Already home</small>
+      </div>
+      <Bumi level={0} mood="happy" />
+    </div>
+  );
+}
+function Landscape() {
+  return (
+    <svg className="valley" viewBox="0 0 360 310" aria-hidden>
+      <rect x="3" y="12" width="354" height="288" rx="126" fill="#d9f3f5" />
+      <circle cx="275" cy="73" r="36" fill="#ffda77" />
+      <path
+        fill="white"
+        d="M37 89q-4-18 17-17a24 24 0 0 1 47 0q20-5 24 17ZM228 102q0-12 15-12a19 19 0 0 1 37-1q17 0 17 13Z"
+      />
+      <path
+        fill="#a6d9ac"
+        d="M4 184Q80 108 189 200Q275 115 356 167Q343 294 190 290Q19 279 4 184"
+      />
+      <path
+        fill="#7abd85"
+        d="M11 211Q84 142 193 225Q285 157 349 215Q324 310 171 296Q42 296 11 211"
+      />
+      <ellipse cx="180" cy="252" rx="145" ry="50" fill="#c6e785" />
+      <ellipse cx="180" cy="256" rx="86" ry="11" fill="#a3d266" />
+      {[46, 83, 268, 306, 117, 239].map((x, i) => (
+        <g
+          key={x}
+          transform={"translate(" + x + " " + (250 + (i % 3) * 13) + ")"}
+        >
+          <g
+            className="wildflower"
+            style={{ animationDelay: 3 + i * 0.4 + "s" }}
+          >
+            <path stroke="#478449" strokeWidth="3" d="M0 5v-17" />
+            <circle cy="-12" r="8" fill={i % 2 ? "#ff9b90" : "#fff"} />
+            <circle cy="-12" r="3" fill="#ffbd36" />
+          </g>
+        </g>
+      ))}
+    </svg>
+  );
+}
 export function Story({
   page,
   jump,
@@ -46,40 +98,32 @@ export function Story({
 }) {
   const { world, patch } = useK();
   const [tap, setTap] = useState(0),
-    [choice, choose] = useState(""),
-    [tick, setTick] = useState(0),
-    [repeat, again] = useState(0);
-  const growth = page === 2,
-    end = page === 8,
-    meal = page === 3,
-    shop = page === 4;
+    [repeat, again] = useState(0),
+    [tick, setTick] = useState(0);
+  const growth = page === 2;
+  const last = stages.length + 1;
   useEffect(() => {
     if (!growth) return;
     const media = matchMedia("(prefers-reduced-motion: reduce)");
     function start() {
-      setTick(media.matches ? 8 : 0);
+      setTick(media.matches ? last : 0);
     }
     start();
     media.addEventListener("change", start);
     return () => media.removeEventListener("change", start);
-  }, [growth, repeat]);
+  }, [growth, repeat, last]);
   useEffect(() => {
-    if (!growth || tick >= 8) return;
-    const t = setTimeout(() => setTick(tick + 1), tick === 1 ? 950 : 800);
+    if (!growth || tick >= last) return;
+    const t = setTimeout(() => setTick(tick + 1), tick === 1 ? 950 : 730);
     return () => clearTimeout(t);
-  }, [growth, tick]);
+  }, [growth, tick, last]);
+  useEffect(() => {
+    if (!tap) return;
+    const t = setTimeout(() => setTap(0), 1900);
+    return () => clearTimeout(t);
+  }, [tap]);
+  const [title, copy] = stories[page];
   const level = Math.max(0, tick - 2);
-  const [title, copy] = end
-    ? [
-        "Our little adventure starts here.",
-        "Your kitchen. Your choices. Our little world.",
-      ]
-    : stories[page];
-  const next = () => {
-    if (page === 0 || page === 5) play(world.sound, "soft");
-    jump(page + 1);
-  };
-  const food = shop ? "Milk" : growth ? "Tomatoes" : "Spinach";
   return (
     <main className="story screen">
       <header>
@@ -101,166 +145,106 @@ export function Story({
         <strong>
           LastBite<span>.</span>
         </strong>
-        {!end ? (
-          <button onClick={() => jump(6)}>{replay ? "Exit" : "Skip"}</button>
-        ) : (
-          <span />
-        )}
+        {replay ? <button onClick={() => jump(3)}>Exit</button> : <span />}
       </header>
       <section
         key={repeat}
         className={
           "storyScene " +
-          (choice && meal ? "joined " : "") +
-          (growth ? "growth " : "") +
-          (end ? "finale" : "")
+          (growth ? "growth" : page === 1 ? "kitchenStory" : "meeting")
         }
       >
-        <div className="sky" aria-hidden="true">
-          <i>✦</i>
-          <i>✦</i>
-          <i>✧</i>
-          {end &&
-            Array.from({ length: 16 }, (_, i) => (
-              <b key={i} style={{ transform: "rotate(" + i * 22.5 + "deg)" }}>
-                <i>•</i>
-              </b>
-            ))}
-        </div>
-        <button
-          className="hello"
-          aria-label="Say hello to Bumi"
-          onClick={() => {
-            setTap(tap + 1);
-            play(world.sound, "pop");
-          }}
-        >
-          <Bumi
-            key={tap}
-            level={level}
-            grow={growth && level > 0}
-            mood={
-              end || (choice && meal)
-                ? "celebrating"
-                : tap
-                  ? (["happy", "excited", "encouraging"] as const)[
-                      (tap - 1) % 3
-                    ]
-                  : growth
-                    ? tick === 2
-                      ? "excited"
-                      : tick > 2
-                        ? "happy"
-                        : "curious"
-                    : shop
-                      ? choice
-                        ? "reassuring"
-                        : "surprised"
-                      : meal
-                        ? "thinking"
-                        : page === 5
-                          ? "encouraging"
-                          : "greeting"
-            }
-          />
-        </button>
-        <div className="floatFood">
-          <Ingredient name={food} face />
-        </div>
-        {!growth && !shop && page !== 5 && (
-          <div className="floatFood right">
-            <Ingredient name="Tomatoes" face />
-          </div>
-        )}
-        {meal && choice && (
-          <div className="floatFood egg">
-            <Ingredient name="Eggs" face />
-          </div>
-        )}
-        {growth && tick === 1 && <div className="spark" />}
-      </section>
-      <div className="storyCopy" aria-live="polite">
-        {growth && (
-          <small>
-            Growth preview ·{" "}
-            {tick < 2
-              ? tick
-                ? "Tomato used in soup!"
-                : "One tomato left"
-              : stages[level]}
-          </small>
-        )}
-        {page >= 3 && !end && (
-          <small>
-            Demo {page - 2} of 3 ·{" "}
-            {["Food Rescue", "Shopping", "Nourish"][page - 3]}
-          </small>
-        )}
-        <h1>{choice && meal ? "Spinach & tomato shakshuka" : title}</h1>
-        <p>{tap ? greetings[(tap - 1) % 3] : choice || copy}</p>
-      </div>
-      <footer>
-        {growth && (
-          <button
-            onClick={() => {
-              setTap(0);
-              again(repeat + 1);
-            }}
-          >
-            ↻ Replay growth
-          </button>
-        )}
-        {meal && !choice ? (
-          <button
-            className="primary big"
-            onClick={() => {
-              setTap(0);
-              choose("Spinach, tomatoes and eggs in one pan. Nice save!");
-            }}
-          >
-            Find a meal
-          </button>
-        ) : shop && !choice ? (
+        {page === 1 ? (
+          <KitchenScene />
+        ) : growth ? (
           <>
-            <button
-              className="primary big"
-              onClick={() => {
-                setTap(0);
-                choose("One less thing to buy today.");
-              }}
-            >
-              Use what I have
-            </button>
-            <button
-              onClick={() => {
-                setTap(0);
-                choose("Extra milk it is. You know your kitchen best.");
-              }}
-            >
-              Buy anyway
-            </button>
+            <Landscape />
+            <Bumi
+              level={level}
+              grow={level > 0}
+              mood={
+                tick === last
+                  ? "celebrating"
+                  : tick === 2
+                    ? "excited"
+                    : tick > 2
+                      ? "happy"
+                      : "curious"
+              }
+            />
+            <div className={"floatFood " + (tick ? "rescued" : "")}>
+              <Ingredient name="Tomatoes" face />
+            </div>
+            {tick === 1 && <div className="spark" />}
           </>
         ) : (
-          <button className="primary big" onClick={next}>
-            {end
-              ? "Let's go"
-              : page === 0
-                ? "Get started"
-                : page === 5 && replay
-                  ? "Back to profile"
-                  : "Continue"}
-          </button>
+          <>
+            <div className="sky" aria-hidden>
+              <i>✦</i>
+              <i>✦</i>
+              <i>✧</i>
+            </div>
+            <button
+              className="hello"
+              aria-label="Say hello to Bumi"
+              onClick={() => {
+                setTap(tap + 1);
+                play(world.sound, "pop");
+              }}
+            >
+              <Bumi level={0} mood={tap ? "excited" : "greeting"} />
+            </button>
+            <div className="floatFood">
+              <Ingredient name="Spinach" face />
+            </div>
+            <div className="floatFood right">
+              <Ingredient name="Tomatoes" face />
+            </div>
+          </>
         )}
-        {!page && !replay && (
-          <button onClick={() => jump(6, true)}>
+      </section>
+      <div className="storyCopy" aria-live="polite">
+        <div
+          className="waypoints"
+          aria-label={"Step " + (page + 1) + " of 3"}
+          role="img"
+        >
+          {stories.map(([name], i) => (
+            <i key={name} className={page === i ? "current" : ""} />
+          ))}
+        </div>
+        <h1>{title}</h1>
+        <p>{tap ? "Oh, hello there! Ready when you are." : copy}</p>
+      </div>
+      <footer>
+        <button
+          className="primary big"
+          onClick={() => {
+            if (!page) play(world.sound, "soft");
+            jump(page + 1);
+          }}
+        >
+          {growth
+            ? replay
+              ? "Back to profile"
+              : "Let's go"
+            : page === 0
+              ? "Get started"
+              : "Continue"}
+        </button>
+        {growth ? (
+          <button onClick={() => again(repeat + 1)}>↻ Replay animation</button>
+        ) : !page && !replay ? (
+          <button onClick={() => jump(3, true)}>
             I already have an account
           </button>
+        ) : (
+          <span />
         )}
       </footer>
     </main>
   );
 }
-
 type Mode =
   "join" | "email" | "login" | "recover" | "sent" | "Google" | "Apple";
 function Brand({ provider }: { provider: "Google" | "Apple" }) {
@@ -289,7 +273,7 @@ export function Account({
 }: {
   login: boolean;
   back: () => void;
-  enter: (demo: boolean, name?: string) => void;
+  enter: (name?: string) => void;
 }) {
   const [mode, set] = useState<Mode>(login ? "login" : "join"),
     [from, origin] = useState<Mode>("join");
@@ -363,7 +347,7 @@ export function Account({
           ? "Choose a demo account"
           : (
               {
-                join: "Join LastBite",
+                join: "Create an account",
                 email: "Create an account",
                 login: "Welcome back",
                 recover: "Forgot password?",
@@ -374,11 +358,11 @@ export function Account({
       <p>
         {mode === "sent"
           ? "No email was sent. Use the demo password to sign in."
-          : "Local simulation only. Use fictional details and never enter a real password."}
+          : "Local simulation. No real account is created. Use fictional details only."}
       </p>
       {provider ? (
-        <button className="provider" onClick={() => enter(false)}>
-          <Brand provider={mode} /> Lena · lena@example.com
+        <button className="provider" onClick={() => enter()}>
+          <Brand provider={mode} /> Kitchen · kitchen@example.com
         </button>
       ) : mode === "sent" ? (
         <button className="primary big" onClick={() => move("login")}>
@@ -396,7 +380,7 @@ export function Account({
                 if (!errors.some(Boolean))
                   mode === "recover"
                     ? move("sent")
-                    : enter(false, signup ? name.trim() : undefined);
+                    : enter(signup ? name.trim() : undefined);
               }}
             >
               {signup && field(0, "Name", name, N)}
@@ -445,9 +429,8 @@ export function Account({
           {mode !== "recover" && (
             <>
               <button onClick={() => move(signin ? "join" : "login")}>
-                {signin ? "Create account" : "I already have an account"}
+                {signin ? "Create an account" : "Sign in"}
               </button>
-              <button onClick={() => enter(true)}>Try the demo</button>
             </>
           )}
         </>

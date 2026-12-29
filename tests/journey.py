@@ -24,35 +24,33 @@ def journey(browser, width, height):
         if output:
             Path(output).mkdir(exist_ok=True,parents=True)
             page.mouse.move(0,0)
-            page.screenshot(path=f"{output}/{name}-{width}.png",full_page=name!="chat")
+            page.screenshot(path=f"{output}/{name}-{width}.png",full_page=not page.locator("dialog").count())
     page.goto(url)
     page.locator(".hello").wait_for()
-    shot("welcome",1450)
+    assert not state()['profile']['name']
+    def scene(name,ms):
+        shot(name,ms)
+        assert page.locator('.story .primary').evaluate('e=>e.getBoundingClientRect().bottom<=innerHeight'),name
+        assert page.locator('.waypoints i').count()==3
+    scene("meet",1400)
     click("Sound off")
-    click("Get started")
     click("Say hello to Bumi")
-    shot("meet")
+    click("Get started")
+    scene("kitchen",4200 if width!=320 else 300)
     click("Continue")
-    page.get_by_text("Thriving planet",exact=False).wait_for()
-    shot("growth",900)
+    page.locator(".growth .celebrating").wait_for()
+    scene("world",950)
     if width==320:
         assert not page.evaluate("document.getAnimations().length")
-    click("↻ Replay growth")
-    click("Continue")
-    click("Find a meal")
-    shot("rescue-demo",1200)
-    click("Continue")
-    click("Buy anyway")
-    click("Continue")
-    shot("nourish-demo")
-    click("Continue")
+    click("↻ Replay animation")
+    click("Let's go")
     shot("account")
     assert not state()['world']['wins']
     for provider in ("Google","Apple"):
         click("Continue with "+provider)
         page.locator(".provider").click()
         click("Previous step")
-    click("I already have an account")
+    click("Sign in")
     click("Forgot password?")
     page.locator('input').fill("test@example.com")
     click("Send recovery link")
@@ -71,20 +69,19 @@ def journey(browser, width, height):
     click("Create account")
     assert page.locator("input").input_value()=="Sam"
     click("Continue")
-    click("Remove an adult")
+    click("Add an adult")
     click("Continue")
     page.reload()
     page.get_by_text("Step 3 of 8").wait_for()
     click("Previous step")
-    assert state()['profile']['adults']==1
+    assert state()['profile']['adults']==2
     shot("household")
     click("Continue")
     click("Skip")
     for _ in range(4):
         click("Continue")
     click("Finish setup")
-    shot("celebrate",950)
-    click("Let's go")
+    page.locator(".home").wait_for()
     page.reload()
     page.locator(".home").wait_for()
     saved=state()
@@ -92,9 +89,44 @@ def journey(browser, width, height):
     assert "Bumi1234" not in str(saved) and "test@example.com" not in str(saved)
     page.locator(".avatar-button").click()
     click("Replay introduction")
-    click("Exit")
+    click("Get started")
+    click("Continue")
+    click("Back to profile")
     assert state()==saved
-    click("Products")
+    click("Sign out")
+    page.reload()
+    page.get_by_text("Welcome back").wait_for()
+    assert not state()['signedIn']
+    click('Continue with Apple')
+    page.locator('.provider').click()
+    page.locator(".home").wait_for()
+    assert state()==saved
+    click("Nourish")
+    shot("benefits")
+    cards=page.locator('.nourish').evaluate_all("""els=>els.map(e=>{
+      const b=e.querySelector('button').getBoundingClientRect(),r=e.getBoundingClientRect()
+      return [r.width,r.height,b.height,r.bottom-b.bottom,r.x]})""")
+    if width>=840:
+        for i in range(4):
+            assert len(set(round(c[i]) for c in cards))==1,cards
+    else:
+        assert len(set(c[4] for c in cards))==1
+    page.keyboard.press('Escape')
+    page.locator('dialog').wait_for(state='detached')
+    for mode in ('Normal','Low effort','No cooking'):
+        click(mode)
+        page.locator('.food-main').filter(has_text='Potatoes').click()
+        shot(mode.replace(' ','-'))
+        names=page.locator('.recipe-head b').all_inner_texts()
+        if mode=='Normal':
+            assert names[0]=='Crispy potato fries',names
+        elif mode=='Low effort':
+            assert names[0]=='Pan-fried potato cubes' and '15 min' in page.locator('dialog').inner_text()
+        else:
+            assert not names and 'Cook potatoes' in page.locator('dialog').inner_text()
+        page.keyboard.press('Escape')
+        page.locator('dialog').wait_for(state='detached')
+    click('Normal')
     page.locator(".ask-pill").click()
     click("Demo microphone button")
     click("Type instead")
