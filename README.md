@@ -1,6 +1,8 @@
-# LastBite 2.0 — interactive rapid prototype
+# LastBite 2.1 — interactive rapid prototype
 
 An independent, responsive reconstruction of the original Claude Artifacts *Fridge App* concept. LastBite explores an approachable food-waste-prevention experience: expiry-organized products, combined recipe ideas, an expressive household profile, playful progress, and demonstrations of future scanner and assistant flows.
+
+Read the [2.1 refinement report](LASTBITE_2_1_IMPLEMENTATION_REPORT.md) for Bumi, visual changes and testing.
 
 ## Run locally
 
@@ -16,11 +18,11 @@ npm run preview
 
 ## Deploy on Netlify
 
-Connect this GitHub repository to Netlify. The included `netlify.toml` configures `npm run build` and the `dist` publish directory. No environment variables or backend required. **The repository alone does not publish a live Netlify site.**
+Push verified changes to main for the existing GitHub-connected Netlify project. The included `netlify.toml` configures `npm run build` and the `dist` publish directory. No environment variables or backend required. **The repository alone does not publish a live Netlify site.**
 
 ## Demo vs. real functionality
 
-This is an **interactive demo only**. All food recognition, camera assessment, AI conversation, health/nutrition totals and notification delivery are demonstrations, not verified or live services. The scanner uses a static viewfinder and a labelled sample result; it never accesses a camera or performs recognition. The assistant uses prewritten sample responses, with a badge identifying it as a demo. Nutrition values are examples rather than real calculated values. Dates on demonstration items are generated relative to the day the prototype is first opened. Editable demo inventory and household preferences are stored locally in the browser (`localStorage`) and do not sync across devices.
+This is an **interactive demo only**. All food recognition, camera assessment, AI conversation, health/nutrition totals and notification delivery are demonstrations, not verified or live services. The scanner uses an animated viewfinder and a labelled sample result; it never accesses a camera or performs recognition. The assistant uses prewritten sample responses, with a badge identifying it as a demo. Nutrition values are examples rather than real calculated values. Dates on demonstration items are generated relative to the day the prototype is first opened. Editable demo inventory and household preferences are stored locally in the browser (`localStorage`) and do not sync across devices.
 
 **Food safety:** neither an expiry label nor smell, appearance or a camera is enough to confirm food is safe to eat. Follow product instructions and authoritative food-safety guidance; when uncertain, discard food.
 

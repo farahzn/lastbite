@@ -115,3 +115,59 @@ test("quiet hours support midnight and same-day ranges", () => {
   assert.ok(quiet({ ...defaults, start: 10, end: 15 }, 11));
   assert.ok(!quiet({ ...defaults, start: 7 }, 7));
 });
+import {
+  amount,
+  dateHint,
+  thresholds,
+  puzzle,
+  swap,
+  method,
+} from "./kitchen.ts";
+test("effort changes the first complete meal and cold meals require explicit classification", () => {
+  const fs = makeDemoFoods();
+  const picks = [0, 1, 2].map(
+    (m) =>
+      meals(fs, DEFAULT_PROFILE, m).find((r) =>
+        r.uses.every((u) => find(fs, u)),
+      )?.name,
+  );
+  assert.equal(new Set(picks).size, 3);
+  for (const a of ["all", "kids"] as const)
+    assert.ok(
+      meals(
+        fs,
+        { ...DEFAULT_PROFILE, diet: ["No restrictions"], allergies: ["None"] },
+        2,
+        a,
+      ).every((r) => r.cold),
+    );
+});
+test("shopping quantities and short dates use natural singular and plural forms", () => {
+  assert.equal(amount("Milk", 1), "1 cup of milk");
+  assert.equal(amount("Tomatoes", 2), "2 tomatoes");
+  assert.equal(amount("Eggs", 1), "1 egg");
+  assert.equal(dateHint(makeDemoFoods()[0]), "Label date tomorrow");
+});
+test("a puzzle requires an actual ingredient and an allowed substitute", () => {
+  const fs = makeDemoFoods();
+  assert.deepEqual(
+    puzzle.uses.filter((u) => !find(fs, u)),
+    ["Cream"],
+  );
+  assert.ok(find(fs, swap.Cream));
+  assert.equal(
+    allowed({ ...DEFAULT_PROFILE, allergies: ["Milk / lactose"] }, swap.Cream),
+    false,
+  );
+  assert.ok(!method(puzzle).includes("egg"));
+});
+test("original seven growth thresholds survive streak inactivity", () => {
+  assert.deepEqual(thresholds, [0, 1, 3, 6, 10, 15, 21]);
+  const old = Array.from({ length: 6 }, (_, i) => ({
+    key: String(i),
+    title: "Shared",
+    date: toISO(-9),
+  }));
+  assert.equal(run(old), 0);
+  assert.equal(thresholds.filter((t) => old.length >= t).length, 4);
+});

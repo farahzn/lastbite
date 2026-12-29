@@ -2,16 +2,16 @@ import { daysUntil, toISO, RECIPES } from "./domain.ts";
 import type { Food, Profile, Recipe, Audience } from "./domain.ts";
 export const modes = ["Normal", "Low effort", "No cooking"];
 export const stages = [
-  "Baby planet",
+  "Hello, world",
   "First sprout",
   "Small leaves",
-  "Flowers",
-  "Miniature trees",
-  "Butterflies",
-  "Thriving ecosystem",
+  "First bloom",
+  "Growing world",
+  "Life arrives",
+  "Thriving planet",
 ];
 export const thresholds = [0, 1, 3, 6, 10, 15, 21];
-export type Entry = { name: string; bought: boolean };
+export type Entry = { name: string; bought: boolean; quantity?: number };
 export type Win = { key: string; title: string; date: string };
 export const defaults = {
   list: [] as Entry[],
@@ -20,6 +20,7 @@ export const defaults = {
   start: 22,
   end: 7,
   limit: 2,
+  seen: "",
 };
 export type World = typeof defaults;
 export function record(wins: Win[], key: string, title: string) {
@@ -100,19 +101,19 @@ export function allowed(p: Profile, name: string) {
 export const swap: Record<string, string> = {
   Cream: "Greek yogurt",
   "Greek yogurt": "Yogurt",
-  Cheese: "Greek yogurt",
-  Spinach: "Lettuce",
 };
 const simple = (
   name: string,
   uses: string[],
   time: number,
   note: string,
+  cold = false,
 ): Recipe => ({
   name,
   uses,
   time,
   note,
+  cold,
   kcal: 0,
   protein: 0,
   highlight: "Quick idea",
@@ -122,8 +123,49 @@ export const puzzle = simple(
   ["Tomatoes", "Spinach", "Cream"],
   5,
   "Wash the greens and tomatoes, chop and toss with a spoonful of dressing.",
+  true,
 );
 const extras = [
+  simple(
+    "Tomato & cheese stacks",
+    ["Tomatoes", "Cheese"],
+    5,
+    "Wash and slice the tomatoes. Layer with ready-to-eat cheese and serve chilled.",
+    true,
+  ),
+  simple(
+    "Spinach yogurt dip",
+    ["Spinach", "Greek yogurt"],
+    4,
+    "Finely chop washed salad spinach. Stir it into chilled plain yogurt.",
+    true,
+  ),
+  simple(
+    "Tomato & egg skillet",
+    ["Tomatoes", "Eggs"],
+    8,
+    "Soften chopped tomatoes in a pan. Stir in beaten eggs and cook until fully set.",
+  ),
+  simple(
+    "Spinach & cheese folds",
+    ["Spinach", "Cheese"],
+    6,
+    "Wilt washed spinach in one pan. Fold in grated cheese until melted.",
+  ),
+  simple(
+    "Berry yogurt cup",
+    ["Berries", "Greek yogurt"],
+    3,
+    "Rinse fresh berries and spoon them over chilled plain yogurt.",
+    true,
+  ),
+  simple(
+    "Cucumber ribbons",
+    ["Cucumber", "Tomatoes"],
+    4,
+    "Wash both vegetables, peel cucumber ribbons and toss with chopped tomatoes.",
+    true,
+  ),
   simple(
     "Leftover potato hash",
     ["Cooked potatoes", "Tomatoes", "Spinach"],
@@ -142,12 +184,14 @@ const extras = [
     ["Spinach", "Tomatoes"],
     4,
     "Wash, chop and toss. Serve on one plate.",
+    true,
   ),
   simple(
     "Tomatoes with yogurt dip",
     ["Tomatoes", "Greek yogurt"],
     3,
     "Wash and slice tomatoes. Serve with chilled yogurt.",
+    true,
   ),
   simple(
     "Steamed broccoli",
@@ -190,12 +234,14 @@ export function meals(
           /marshmallow/i.test(r.name) &&
           p.diet.some((d) => d !== "No restrictions")
         ) &&
-        (!mode || r.time <= (mode === 1 ? 10 : 5)) &&
+        (!mode || (mode === 1 ? r.time <= 10 : r.cold)) &&
         r.uses.some((u) => find(have, u)),
     )
     .sort((a, b) =>
       mode
-        ? Number(score(b) >= 0) - Number(score(a) >= 0) || a.time - b.time
+        ? Number(score(b) >= 0) - Number(score(a) >= 0) ||
+          (mode === 1 ? Number(!!a.cold) - Number(!!b.cold) : 0) ||
+          a.time - b.time
         : score(b) - score(a),
     );
 }
@@ -206,4 +252,58 @@ export function deduct(fs: Food[], amounts: Record<string, number>) {
       ? { ...f, qty: qty(f) - n, used: n === qty(f), plan: undefined }
       : f;
   });
+}
+export function amount(name: string, n: number, withName = true) {
+  const key = norm(name);
+  if (["tomato", "egg", "potato"].includes(key))
+    return n + " " + key + (n === 1 ? "" : key === "egg" ? "s" : "es");
+  const measure = key === "milk" ? "cup" : "portion";
+  return (
+    n +
+    " " +
+    measure +
+    (n === 1 ? "" : "s") +
+    (withName ? " of " + name.toLowerCase() : "")
+  );
+}
+export function dateHint(f: Food) {
+  const d = daysUntil(f.expiry);
+  return d < 0
+    ? "Past date"
+    : d === 0
+      ? "Label date today"
+      : d === 1
+        ? "Label date tomorrow"
+        : "Label date in " + d + " days";
+}
+export const benefits: Record<string, string> = {
+  tomato: "A little love for your skin",
+  spinach: "Greens for growing cells",
+  broccoli: "Your everyday defence team",
+  egg: "Small ingredient, strong support",
+  milk: "A glass for your bones",
+  cheese: "A little muscle support",
+  yogurt: "A spoonful for your bones",
+  "greek yogurt": "A spoonful for your bones",
+};
+export function method(r: Recipe) {
+  const guides: Record<string, string> = {
+    "Spinach & tomato shakshuka":
+      "Simmer chopped tomatoes, stir in washed spinach and crack eggs on top. Cover and cook until the eggs are fully set.",
+    "Creamy spinach pasta":
+      "Cook and drain the pasta. Wilt spinach in warm milk, stir in cheese and toss with pasta.",
+    "Tomato soup & cheese toast":
+      "Simmer chopped tomatoes, blend and stir in milk. Serve with melted cheese on toast.",
+    "Yogurt flatbread & tomato salad":
+      "Mix yogurt with flour into a dough, roll thin and cook thoroughly on both sides. Serve with washed greens and tomatoes.",
+    "Green pancakes":
+      "Blend washed spinach, milk, flour and eggs. Pan-cook small pancakes until cooked through.",
+    "Hidden-veg tomato pasta":
+      "Cook pasta, simmer and blend the vegetables, then toss together with grated cheese.",
+    "Cheesy egg muffins":
+      "Whisk eggs, milk, spinach and cheese. Bake in muffin cups until fully cooked.",
+    "Potato wedges & yogurt dip":
+      "Scrub potatoes, cut into wedges and roast until tender. Serve with chilled yogurt.",
+  };
+  return guides[r.name] ?? r.note;
 }

@@ -1,3 +1,6 @@
+import { useDialog } from "./dialog";
+import { Ingredient } from "./Ingredient";
+import { Arrival } from "./World";
 import {
   Kitchen,
   useKitchen,
@@ -7,8 +10,8 @@ import {
   Fact,
   Notices,
 } from "./World";
-import { meals, qty, unit, run, defaults, find } from "./kitchen";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { meals, qty, amount, dateHint, run, defaults, find } from "./kitchen";
+import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import {
   ALLERGIES,
@@ -23,6 +26,7 @@ import {
   groupFor,
   makeDemoFoods,
   toggleMulti,
+  toISO,
 } from "./domain";
 import type { Audience, Food, Profile, Screen, Sheet, Recipe } from "./domain";
 import { clear, load, save } from "./store";
@@ -113,12 +117,12 @@ function Onboarding({
     "What are your goals?",
   ];
   const stepSubs = [
-    "Your assistant uses this to suggest meals, check your food and remind you before things go off.",
+    "Meet Bumi, your kitchen companion. Let’s find ways to use the food you already have.",
     "",
-    "Pick all that apply. We only suggest recipes that fit.",
-    "We'll flag and leave out recipes with these ingredients.",
+    "Choose your preferences to help narrow down meal ideas.",
+    "We filter known ingredients. Always check product labels and allergens.",
     "Helps us suggest recipes that fit your week.",
-    "Pick up to three. Recipes, nutrition tips and your daily score follow these.",
+    "Pick up to three priorities for your household.",
   ];
   const updateChild = (i: number, amount: number) =>
     update({
@@ -361,6 +365,7 @@ function Nav({
     <nav className="nav" aria-label="Main navigation">
       <button
         className={`nav-side ${screen === "products" ? "active" : ""}`}
+        aria-current={screen === "products" ? "page" : undefined}
         onClick={() => go("products")}
         aria-label="Products"
       >
@@ -369,6 +374,7 @@ function Nav({
       </button>
       <button
         className="scan-fab"
+        aria-current={screen === "scanner" ? "page" : undefined}
         onClick={() => go("scanner")}
         aria-label="Open scanner"
       >
@@ -376,6 +382,7 @@ function Nav({
       </button>
       <button
         className={`nav-side ${screen === "notifications" ? "active" : ""}`}
+        aria-current={screen === "notifications" ? "page" : undefined}
         onClick={() => go("notifications")}
         aria-label="Notifications"
       >
@@ -424,10 +431,11 @@ function ExpiryList({
                   >
                     {item.used && <MS name="check" size={19} />}
                   </button>
+                  <Ingredient name={item.name} />
                   <button className="food-main" onClick={() => onRecipes(item)}>
                     <b>{item.name}</b>
                     <small>
-                      {qty(item)} {unit(item.name)} ·{" "}
+                      {amount(item.name, qty(item), false)} ·{" "}
                       {item.plan ||
                         (item.preserved ? "Preserved" : "Recipes & details")}
                     </small>
@@ -472,7 +480,11 @@ function Home({
           <h1>My products</h1>
         </div>
         <div className="top-actions">
-          <button className="ask-pill" onClick={onAssistant}>
+          <button
+            aria-label="Ask AI"
+            className="ask-pill"
+            onClick={onAssistant}
+          >
             <MS name="mic" />
             Ask AI
           </button>
@@ -494,6 +506,9 @@ function Home({
           <MS name="nutrition" /> Check food
         </button>
       </div>
+      {!foods.length && (
+        <p>No products yet. Add one above or scan a sample to get started.</p>
+      )}
       <ExpiryList foods={foods} onToggle={onToggle} onRecipes={onRecipes} />
       <p className="home-end">Make more of what you already have. 🌿</p>
     </main>
@@ -508,35 +523,15 @@ function Modal({
   onClose: () => void;
   maxClass?: string;
 }) {
-  const target = useRef<HTMLDivElement>(null);
-  const latest = useRef(onClose);
-  latest.current = onClose;
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") latest.current();
-    };
-    window.addEventListener("keydown", onKey);
-    target.current?.focus();
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  const target = useDialog(onClose);
   return (
-    <div
-      className="modal-backdrop"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <dialog
+      ref={target}
+      aria-label="Product and recipe details"
+      className={"bottom-sheet " + maxClass}
     >
-      <div
-        className={`bottom-sheet ${maxClass}`}
-        ref={target}
-        tabIndex={-1}
-        role="dialog"
-        aria-modal="true"
-      >
-        <div className="sheet-handle" />
-        {children}
-      </div>
-    </div>
+      {children}
+    </dialog>
   );
 }
 function RecipeCard({ recipe }: { recipe: Recipe; foods: Food[] }) {
@@ -559,6 +554,7 @@ function RecipeCard({ recipe }: { recipe: Recipe; foods: Food[] }) {
           const key = food ? groupFor(daysUntil(food.expiry)).key : "w3";
           return (
             <span key={u} className="ingredient">
+              <Ingredient name={u} />
               <i className={`dot ${key}`} />
               {u}
               {!food ? " · Missing" : ""}
@@ -602,7 +598,7 @@ function RecipeCard({ recipe }: { recipe: Recipe; foods: Food[] }) {
         </div>
       )}
       <button className="browse" onClick={() => k.meal(recipe)}>
-        Missing · review ingredients ›
+        Review ingredients ›
       </button>
       <Fact name={recipe.uses[0]} />
       {recipe.kcal > 0 && (
@@ -712,7 +708,11 @@ function RecipesSheet({
           ))
         ) : (
           <p className="muted">
-            No matching demonstration recipes for this selection.
+            No meal matches this selection yet. Check storage guidance or try
+            another cooking mode.
+            <button className="browse" onClick={() => k.open("Food Rescue")}>
+              Review rescue options ›
+            </button>
           </p>
         )}
       </div>
@@ -806,6 +806,7 @@ function Notifications({
   foods: Food[];
   streak: number;
 }) {
+  const k = useK();
   return (
     <main className="screen scroll-screen notifications">
       <h1>Notifications</h1>
@@ -827,25 +828,20 @@ function Notifications({
         .filter((f) => !f.used && daysUntil(f.expiry) <= 6)
         .sort((a, b) => a.expiry.localeCompare(b.expiry))
         .map((food) => (
-          <div
+          <button
             key={food.id}
             className={`notice ${groupFor(daysUntil(food.expiry)).key}`}
+            onClick={() => k.open("Inventory check", food)}
           >
-            <MS name="notifications_active" />
+            <Ingredient name={food.name} />
             <span>
-              <b>
-                {food.name} —{" "}
-                {daysUntil(food.expiry) <= 0
-                  ? "check the date"
-                  : `date in ${daysUntil(food.expiry)} days`}
-              </b>
+              <b>{food.name}</b>
               <small>
-                Check the product's label and plan to use or store it
-                appropriately.
+                {dateHint(food)} · {food.expiry}
               </small>
             </span>
-            <small>demo</small>
-          </div>
+            ›
+          </button>
         ))}
       <DemoLabel>
         These are in-app sample alerts, not scheduled push notifications
@@ -883,18 +879,19 @@ function ProfileScreen({
           <p>
             Household of {profile.adults + profile.kids.length} ·{" "}
             {profile.adults} adult{profile.adults !== 1 ? "s" : ""},{" "}
-            {profile.kids.length} kids
+            {profile.kids.length}{" "}
+            {profile.kids.length === 1 ? "child" : "children"}
           </p>
         </div>
       </div>
       <div className="stat-row">
         <div>
           🔥 <b>{streak}</b>
-          <small>day action streak</small>
+          <small>{streak === 1 ? "day" : "days"} in a row</small>
         </div>
         <div>
           ♻️ <b>{saved}</b>
-          <small>completed actions</small>
+          <small>completed {saved === 1 ? "action" : "actions"}</small>
         </div>
       </div>
       <div className="section-title">
@@ -970,7 +967,7 @@ function ProfileScreen({
         ))}
       </div>
       <button className="browse" onClick={() => k.open("My planet")}>
-        Boomy · achievements & sound ›
+        Bumi · achievements & sound ›
       </button>
       <div className="settings">
         <label className="reminder-row">
@@ -1005,6 +1002,20 @@ function Scanner({
   setMode: (m: "barcode" | "produce") => void;
   onResult: () => void;
 }) {
+  const [scanning, scan] = useState(false);
+  const result = useRef(onResult);
+  result.current = onResult;
+  useEffect(() => {
+    if (!scanning) return;
+    const id = setTimeout(
+      () => {
+        scan(false);
+        result.current();
+      },
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 650,
+    );
+    return () => clearTimeout(id);
+  }, [scanning]);
   return (
     <main className="screen scanner">
       <div className="scanner-header">
@@ -1015,49 +1026,46 @@ function Scanner({
       <div className="scan-tabs">
         <button
           className={mode === "barcode" ? "active" : ""}
+          disabled={scanning}
           onClick={() => setMode("barcode")}
         >
           <MS name="barcode_scanner" /> Barcode
         </button>
         <button
           className={mode === "produce" ? "active" : ""}
+          disabled={scanning}
           onClick={() => setMode("produce")}
         >
           <MS name="nutrition" /> Fruit & veg
         </button>
       </div>
-      <div className="scan-instructions">
-        <b>Instructions</b>
-        <p>
-          1.{" "}
-          {mode === "barcode"
-            ? "Place the product barcode inside the frame"
-            : "Lay fruit or vegetables on a plain surface"}
-        </p>
-        <p>
-          2.{" "}
-          {mode === "barcode"
-            ? "Make sure there is proper lighting"
-            : "Use good lighting for the demonstration"}
-        </p>
-      </div>
+      <p>
+        {mode === "barcode"
+          ? "Centre the barcode inside the frame."
+          : "Place your produce on a plain surface in good light."}
+      </p>
       <button
-        className={`viewfinder ${mode}`}
-        onClick={onResult}
+        className={`viewfinder mode-${mode} ${scanning ? "recognizing" : ""}`}
+        disabled={scanning}
+        onClick={() => scan(true)}
         aria-label="Show sample scan result"
       >
         <span className="corner tl" />
         <span className="corner tr" />
         <span className="corner bl" />
         <span className="corner br" />
-        {mode === "barcode" && <div className="scan-line" />}
-        <span>
-          {mode === "barcode"
-            ? "Tap to show sample barcode result"
-            : "Tap to show sample produce result"}
-        </span>
+        <Ingredient name={mode === "barcode" ? "Oat Drink" : "Tomatoes"} />
+        {mode === "barcode" && <i className="bars" />}
+        <div className="scan-line" />
       </button>
-      <button className="scan-action" onClick={onResult}>
+      <div role="status">
+        {scanning ? "Finding your sample…" : "Ready to try a sample"}
+      </div>
+      <button
+        className="scan-action"
+        disabled={scanning}
+        onClick={() => scan(true)}
+      >
         Show sample {mode === "barcode" ? "product" : "produce"} result
       </button>
     </main>
@@ -1091,6 +1099,7 @@ function ScannerResult({
               <small>Product information · sample barcode</small>
               <h2>Oat Drink Barista</h2>
             </div>
+            <Ingredient name="Oat Drink" />
             <IconButton icon="close" label="Close result" onClick={onClose} />
           </div>
           <div className="details-table">
@@ -1148,10 +1157,11 @@ function ScannerResult({
         <>
           <div className="sheet-head">
             <div>
-              <small>Sample demonstration</small>
+              <small>Sample produce</small>
               <h2>Vine tomatoes</h2>
             </div>
-            <span>4 example items</span>
+            <Ingredient name="Tomatoes" />
+            <IconButton icon="close" label="Close result" onClick={onClose} />
           </div>
           <div className="safety-warning">
             <MS name="warning" />
@@ -1202,9 +1212,7 @@ function AddItemSheet({
   onAdd: (name: string, expiry: string) => void;
 }) {
   const [name, setName] = useState("");
-  const [expiry, setExpiry] = useState(() =>
-    new Date().toISOString().slice(0, 10),
-  );
+  const [expiry, setExpiry] = useState(() => toISO(0));
   return (
     <Modal onClose={onClose}>
       <div className="sheet-head">
@@ -1243,7 +1251,7 @@ const ANSWERS: Record<string, string> = {
   "Is my spinach still okay?":
     "A camera, smell or appearance cannot establish whether food is safe. Check the use-by date and storage guidance; discard when uncertain.",
   "What should I do with the milk?":
-    "Check your dietary needs and the storage guidance first. You can also freeze suitable milk in portions for baking.",
+    "Check the label and storage instructions. If suitable, freeze milk in small portions for baking.",
   "How can I waste less food?":
     "Put the shortest-dated ingredients at the front of your fridge and plan one meal around them. This is a scripted example.",
 };
@@ -1276,8 +1284,10 @@ function Assistant({
       },
     ]);
   };
+  const ref = useDialog(onClose);
   return (
-    <div
+    <dialog
+      ref={ref}
       className="assistant-overlay"
       role="dialog"
       aria-modal="true"
@@ -1298,7 +1308,9 @@ function Assistant({
         ))}
         {profile.kids.length > 0 && (
           <span>
-            {profile.kids.length} kids aged {profile.kids.join(" and ")}
+            {profile.kids.length}{" "}
+            {profile.kids.length === 1 ? "child" : "children"} aged{" "}
+            {profile.kids.join(" and ")}
           </span>
         )}
         {profile.goals.slice(0, 2).map((x) => (
@@ -1336,7 +1348,7 @@ function Assistant({
         </button>
         <p>Demo interaction · tap a question</p>
       </div>
-    </div>
+    </dialog>
   );
 }
 export default function App() {
@@ -1379,7 +1391,10 @@ export default function App() {
     setAudience("all");
     setSheet("recipes");
   };
-  const onAdd = k.add;
+  const onAdd = (name: string, expiry: string) => {
+    if (screen !== "products") setScreen("products");
+    k.add(name, expiry);
+  };
   const edit = (st: number) => {
     setEditing(true);
     setStep(st);
@@ -1390,10 +1405,16 @@ export default function App() {
     go(editing ? "profile" : "products");
     setEditing(false);
   };
-  const unread = useMemo(
-    () => foods.filter((f) => !f.used && daysUntil(f.expiry) <= 6).length,
-    [foods],
-  );
+  const dates = foods.filter((f) => !f.used && daysUntil(f.expiry) <= 6);
+  const signature = dates
+    .map((f) => f.id + f.expiry + daysUntil(f.expiry))
+    .join("|");
+  const unread =
+    screen === "notifications" || signature === world.seen ? 0 : dates.length;
+  useEffect(() => {
+    if (screen === "notifications" && world.seen !== signature)
+      k.patch({ seen: signature });
+  }, [screen, signature, world.seen]);
   const toggle = (id: string) => {
     const f = foods.find((x) => x.id === id);
     if (!f) return;
@@ -1434,7 +1455,7 @@ export default function App() {
           <>
             <div className="prototype-banner">
               <span>
-                <MS name="science" size={16} /> Interactive concept prototype
+                <MS name="science" size={16} /> LastBite · Prototype
               </span>
               <button onClick={() => setSheet("add-item")}>
                 <MS name="add_circle" size={17} /> Add product
@@ -1536,6 +1557,7 @@ export default function App() {
             }}
           />
         )}
+        {!k.panel && screen === "products" && <Arrival />}
         {k.panel && <PanelView key={k.panel} />}
       </div>
     </Kitchen.Provider>

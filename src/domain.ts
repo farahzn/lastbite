@@ -3,14 +3,14 @@ export type Audience = 'all' | 'kids';
 export type Sheet = null | 'recipes' | 'item' | 'barcode-result' | 'produce-result' | 'add-item';
 export interface Food { id: string; name: string; expiry: string; used?: boolean; qty?:number; plan?:string; preserved?:boolean; }
 export interface Profile { name: string; adults: number; kids: number[]; diet: string[]; allergies: string[]; cookTime: string; shop: string; skill: string; goals: string[]; onboarded: boolean; reminder: boolean; }
-export interface Recipe { name: string; time: number; uses: string[]; kcal: number; protein: number; highlight: string; note: string; treat?: boolean; }
+export interface Recipe { cold?:boolean; name: string; time: number; uses: string[]; kcal: number; protein: number; highlight: string; note: string; treat?: boolean; }
 export interface ExpiryGroup { key: string; max: number; label: string; emoji: string; }
 export const GROUPS: ExpiryGroup[] = [
-  { key: 'd1', max: 1, label: 'Expires in 1 day', emoji: '😱' },
+  { key: 'd1', max: 1, label: 'Check today or tomorrow', emoji: '😱' },
   { key: 'd3', max: 3, label: 'Expires in 2–3 days', emoji: '😰' },
   { key: 'd6', max: 6, label: 'Expires in 4–6 days', emoji: '😬' },
   { key: 'w2', max: 14, label: 'Expires in 1–2 weeks', emoji: '🙂' },
-  { key: 'w3', max: Infinity, label: 'Expires in 2–3 weeks', emoji: '🤩' },
+  { key: 'w3', max: Infinity, label: 'More than 2 weeks away', emoji: '🤩' },
 ];
 export const DIETS = ['No restrictions', 'Vegetarian', 'Vegan', 'Pescatarian', 'Flexitarian', 'Halal', 'Kosher', 'Low sugar', 'Low salt'];
 export const ALLERGIES = ['None', 'Peanuts', 'Tree nuts', 'Milk / lactose', 'Eggs', 'Gluten', 'Soy', 'Fish', 'Shellfish', 'Sesame'];
@@ -30,7 +30,7 @@ export function makeDemoFoods(now=new Date()): Food[] { return [
 ].map(([name,days],i)=>({id:`demo-${i+1}`,name:String(name),expiry:toISO(Number(days),now)})); }
 export function daysUntil(iso:string, now=new Date()):number { const [y,m,d]=iso.split('-').map(Number); const target=Date.UTC(y,m-1,d); const today=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate()); return Math.round((target-today)/86400000); }
 export function groupFor(days:number):ExpiryGroup { return GROUPS.find(g=>days<=g.max) ?? GROUPS[GROUPS.length-1]; }
-export function expiryLabel(days:number):string { if(days<0)return 'Past date'; if(days===0)return 'Use today'; if(days===1)return '~1 day left'; if(days<7)return `~${days} days left`; if(days<=10)return '~1 week left'; if(days<=17)return '~2 weeks left'; return '~3 weeks left'; }
+export function expiryLabel(days:number):string { if(days<0)return 'Past date'; if(days===0)return 'Use today'; if(days===1)return '~1 day left'; if(days<7)return `~${days} days left`; if(days<=10)return '~1 week left'; if(days<=17)return '~2 weeks left'; return days<=24?'~3 weeks left':days+' days left'; }
 export const RECIPES:Record<Audience,Recipe[]>={
   all:[
     {name:'Spinach & tomato shakshuka',time:25,uses:['Tomatoes','Spinach','Eggs'],kcal:380,protein:21,highlight:'2 of 5 a day',note:'One pan, uses the softest tomatoes'},
@@ -46,7 +46,7 @@ export const RECIPES:Record<Audience,Recipe[]>={
     {name:'Hidden-veg tomato pasta',time:20,uses:['Tomatoes','Spinach','Cheese','Pasta'],kcal:340,protein:14,highlight:'1 of 5 a day',note:'Blend the sauce smooth for picky eaters'},
     {name:'Cheesy egg muffins',time:25,uses:['Eggs','Spinach','Cheese','Milk'],kcal:180,protein:11,highlight:'Lunchbox-friendly',note:'Bake until fully cooked'},
     {name:'Potato wedges & yogurt dip',time:35,uses:['Potatoes','Greek yogurt'],kcal:260,protein:8,highlight:'Fibre',note:'Finger food, no spice'},
-    {name:'Pudding swirl cups 🍫',time:5,uses:['Chocolate pudding','Greek yogurt'],kcal:150,protein:7,highlight:'Dessert with protein',note:'Kids swirl it themselves',treat:true}
+    {name:'Pudding swirl cups 🍫',cold:true,time:5,uses:['Chocolate pudding','Greek yogurt'],kcal:150,protein:7,highlight:'Dessert with protein',note:'Kids swirl it themselves',treat:true}
   ]
 };
 export const FUN:Record<string,[string,string]>={

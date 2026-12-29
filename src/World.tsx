@@ -1,4 +1,7 @@
-import { createContext, useContext, useRef, useState, useEffect } from "react";
+import { useDialog } from "./dialog";
+import { Ingredient } from "./Ingredient";
+import { amount, dateHint, benefits, method } from "./kitchen";
+import { createContext, useContext, useState, useEffect } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { daysUntil } from "./domain";
 import type { Food, Profile, Recipe } from "./domain";
@@ -21,10 +24,9 @@ import {
   stock,
   swap,
   thresholds,
-  unit,
 } from "./kitchen";
 import type { World } from "./kitchen";
-import { Boomy, play } from "./Boomy";
+import { Bumi, play } from "./Bumi";
 type Panel =
   | "Shopping"
   | "Missing"
@@ -43,7 +45,7 @@ export function useKitchen(
   initial: World | undefined,
   close: () => void,
 ) {
-  const [world, set] = useState(initial ?? defaults),
+  const [world, set] = useState({ ...defaults, ...initial }),
     [mode, change] = useState(0),
     [panel, show] = useState<Panel | null>(null),
     [selected, select] = useState(""),
@@ -97,6 +99,20 @@ export function useKitchen(
       );
     reward("finish" + f.id, action + " · " + f.name);
   }
+  const [arrival, arrive] = useState<Food>();
+  useEffect(() => {
+    if (!arrival) return;
+    document.querySelector(".home")?.scrollTo(0, 0);
+    const id = setTimeout(() => arrive(undefined), 2400);
+    return () => clearTimeout(id);
+  }, [arrival]);
+  function receive(items: Food[]) {
+    setFoods((old) => [...items, ...old]);
+    close();
+    show(null);
+    arrive(items[0]);
+    play(world.sound, "soft");
+  }
   function add(name: string, expiry: string) {
     if (!name.trim() || !expiry) return done("Enter a product name and date.");
     const f = {
@@ -114,8 +130,7 @@ export function useKitchen(
       hold(f);
       open("Duplicate");
     } else {
-      setFoods((old) => [...old, f]);
-      done(f.name + " added to Products");
+      receive([f]);
     }
   }
   return {
@@ -146,30 +161,100 @@ export function useKitchen(
     finish,
     update,
     add,
+    receive,
+    arrival,
   };
 }
 export const Kitchen = createContext<ReturnType<typeof useKitchen>>(null!);
 export const useK = () => useContext(Kitchen);
 function Planet() {
-  const { level, world } = useK();
+  const { level, world, patch } = useK();
   return (
     <>
-      <b>
-        {stages[level]} · {world.wins.length} action
-        {world.wins.length === 1 ? "" : "s"} · {run(world.wins)} day streak
-      </b>
-      <progress
-        value={world.wins.length}
-        max={thresholds[level + 1] ?? world.wins.length}
-      />
-      <small>
-        {level === 6
-          ? "Your world is thriving"
-          : thresholds[level + 1] -
-            world.wins.length +
-            " more until " +
-            stages[level + 1]}
-      </small>
+      <div className="scene">
+        <Bumi level={level} mood="happy" />
+        <h2>{stages[level]}</h2>
+        <p>
+          {level === 0
+            ? "One little planet, ready to grow."
+            : level < 3
+              ? "Saturn has rings. I’ve got leaves. Fair trade."
+              : level < 6
+                ? "A little less waste, a little more life."
+                : "Look at all the life on this little world!"}
+        </p>
+        <b>
+          {world.wins.length} {world.wins.length === 1 ? "action" : "actions"} ·{" "}
+          {run(world.wins)}-day streak
+        </b>
+        <progress
+          aria-label="Growth"
+          value={world.wins.length}
+          max={thresholds[level + 1] ?? world.wins.length}
+        />
+        <small>
+          {level === 6
+            ? "All seven stages unlocked"
+            : thresholds[level + 1] -
+              world.wins.length +
+              " more until " +
+              stages[level + 1]}
+        </small>
+      </div>
+      <div className="line">
+        <h3>Your journey</h3>
+        <button
+          aria-pressed={world.sound}
+          onClick={() => {
+            patch({ sound: !world.sound });
+            play(!world.sound, "soft");
+          }}
+        >
+          Sound · {world.sound ? "On" : "Off"}
+        </button>
+      </div>
+      <ol className="timeline">
+        {stages.map((s, i) => (
+          <li
+            className={i <= level ? "earned" : ""}
+            key={s}
+            aria-current={i === level ? "step" : undefined}
+          >
+            <Bumi level={i} />
+            <b>{s}</b>
+            <small>
+              {i <= level
+                ? "✓ Unlocked"
+                : thresholds[i] +
+                  (thresholds[i] === 1 ? " action" : " actions")}
+            </small>
+          </li>
+        ))}
+      </ol>
+      <h3>Collected badges</h3>
+      {!world.wins.length && (
+        <p>
+          Finish a meal, share surplus or preserve food to earn your first
+          badge.
+        </p>
+      )}
+      {world.wins.map((w) => (
+        <div className="award" key={w.key}>
+          <span aria-hidden>
+            {w.key.startsWith("meal")
+              ? "★"
+              : w.key.startsWith("keep")
+                ? "❄"
+                : w.key.startsWith("skip")
+                  ? "✓"
+                  : "♥"}
+          </span>
+          <div>
+            <b>{w.title}</b>
+            <small>{w.date}</small>
+          </div>
+        </div>
+      ))}
     </>
   );
 }
@@ -183,35 +268,42 @@ export function Dashboard() {
   return (
     <section className="dashboard">
       <button className="buddy" onClick={() => open("My planet")}>
-        <Boomy
+        <Bumi
+          key={mode}
           mood={
-            mode
+            mode === 2
               ? "sleepy"
-              : past
-                ? "concerned"
-                : world.wins.length
-                  ? "happy"
-                  : "idle"
+              : mode
+                ? "relaxed"
+                : past
+                  ? "concerned"
+                  : world.wins.length
+                    ? "happy"
+                    : "idle"
           }
           level={level}
         />
         <span>
-          <small>BOOMY　·　{stages[level]}　›</small>
+          <small>BUMI　·　{stages[level]}　›</small>
           <b>
             {mode
-              ? "Low battery? Same. Let’s keep it simple."
+              ? mode === 1
+                ? "Low battery? Same. Let’s keep it simple."
+                : "Even planets need a quiet day."
               : past
                 ? "Let’s check the date on " + past.name + "."
                 : urgent.length && first
                   ? "One meal. " +
                     first.uses.length +
-                    " ingredients you already have!"
+                    (first.uses.length === 1
+                      ? " ingredient on hand."
+                      : " ingredients on hand.")
                   : urgent.length
                     ? urgent[0].name + " is up first. Let’s make a plan!"
                     : "Good for you. Good for your little world."}
           </b>
           <small>
-            {run(world.wins)} day streak　·　{world.wins.length} action
+            {run(world.wins)}-day streak　·　{world.wins.length} action
             {world.wins.length === 1 ? "" : "s"}
           </small>
         </span>
@@ -242,7 +334,7 @@ export function Dashboard() {
           <i>↗</i>
         </button>
         <button onClick={() => open("Food Rescue")}>
-          Review products & rescue options　›
+          More rescue options ›
         </button>
       </div>
       <div className="links">
@@ -290,67 +382,51 @@ function Counter({
     </div>
   );
 }
-function Edit({ f }: { f: Food }) {
+function Edit({ f, back }: { f: Food; back?: () => void }) {
   const { update, finish, reward, done, setFoods, ready, meal } = useK(),
     [n, set] = useState(qty(f)),
     [date, dateSet] = useState(f.expiry);
   const plan = (plan: string) => {
     update({ ...f, plan });
-    done(plan + " · " + f.name + ". No action counted yet.");
+    done(
+      plan === "Later"
+        ? "We can decide later."
+        : "On your plan for today · " + f.name,
+    );
   };
+  const r = ready.find((r) => r.uses.some((u) => same(u, f.name)));
   return (
     <>
-      <h2>{f.name}</h2>
-      <div className="line">
-        Still got {n} {unit(f.name)}?<Counter n={n} set={set} label={f.name} />
+      <div className="featureHead">
+        <Ingredient name={f.name} />
+        <div>
+          <h2>{f.name}</h2>
+          <small>
+            {amount(f.name, qty(f), false)} · {dateHint(f)}
+          </small>
+        </div>
       </div>
-      <label>
-        Label date
-        <input
-          type="date"
-          value={date}
-          onChange={(e) => dateSet(e.target.value)}
-        />
-      </label>
-      <button
-        className="yes"
-        disabled={!date}
-        onClick={() => {
-          update({ ...f, expiry: date, qty: n, used: !n });
-          done("Inventory corrected");
-        }}
-      >
-        Save correction
-      </button>
-      <p>
-        Follow storage instructions and use-by dates. If unsure, discard. Save
-        corrections before choosing an action.
-      </p>
-      {!f.used && daysUntil(f.expiry) >= 0 && (
+      {!back && !f.used && daysUntil(f.expiry) >= 0 && (
         <>
-          {ready
-            .filter((r) => r.uses.some((u) => same(u, f.name)))
-            .slice(0, 1)
-            .map((r) => (
-              <button key={r.name} onClick={() => meal(r)}>
-                Use today · {r.name} ›
-              </button>
-            ))}
-          <h3>Plan</h3>
-          <div className="line">
+          {r && (
+            <button className="yes" onClick={() => meal(r)}>
+              {r.name} · {r.time} min ›
+            </button>
+          )}
+          <div className="quick">
+            <button onClick={() => finish(f, "Consumed")}>Used it all</button>
             <button onClick={() => plan("Use today")}>Use today</button>
             <button onClick={() => plan("Later")}>Decide later</button>
+            <button className="danger" onClick={() => finish(f, "Discarded")}>
+              Discarded
+            </button>
           </div>
-          <h3>Confirm a completed action</h3>
-          <button onClick={() => finish(f, "Consumed")}>
-            I’ve finished it
-          </button>
           <details>
-            <summary>Share surplus or preserve</summary>
+            <summary>Save for later or share surplus</summary>
             <p>
-              Share only properly stored food with date, allergen and handling
-              information. Preserve only as directed on the label. Update the
-              date separately if applicable.
+              Share only properly stored food with date and allergen
+              information. Follow label instructions for preservation and update
+              the date separately if needed.
             </p>
             <button onClick={() => finish(f, "Shared")}>I shared it all</button>
             <button
@@ -365,17 +441,60 @@ function Edit({ f }: { f: Food }) {
           </details>
         </>
       )}
-      {!f.used && (
-        <button onClick={() => finish(f, "Discarded")}>Discarded</button>
+      {daysUntil(f.expiry) < 0 && (
+        <>
+          <p>
+            Check the package. Never eat food past a use-by date. When unsure,
+            discard it.
+          </p>
+          {!back && !f.used && (
+            <button className="danger" onClick={() => finish(f, "Discarded")}>
+              Discarded
+            </button>
+          )}
+        </>
       )}
-      <button
-        onClick={() => {
-          setFoods((old) => old.filter((x) => x.id !== f.id));
-          done("Removed from inventory");
-        }}
-      >
-        Remove record
-      </button>
+      <details open={!!back || f.used}>
+        <summary>Adjust quantity or date</summary>
+        <div className="line">
+          Still have {amount(f.name, n)}?
+          <Counter n={n} set={set} label={f.name} />
+        </div>
+        <label>
+          Package date
+          <input
+            type="date"
+            value={date}
+            onChange={(e) => dateSet(e.target.value)}
+          />
+        </label>
+        <button
+          className="yes"
+          disabled={!date}
+          onClick={() => {
+            update({ ...f, expiry: date, qty: n, used: !n });
+            if (back) back();
+            else done("Inventory updated");
+          }}
+        >
+          Save correction
+        </button>
+        {back ? (
+          <button className="text" onClick={back}>
+            Back to shopping
+          </button>
+        ) : (
+          <button
+            className="danger"
+            onClick={() => {
+              setFoods((old) => old.filter((x) => x.id !== f.id));
+              done("Removed from inventory");
+            }}
+          >
+            Remove record
+          </button>
+        )}
+      </details>
     </>
   );
 }
@@ -400,15 +519,17 @@ function Nourish() {
       {items.map((f) => {
         const r = ready.find((r) => r.uses.some((u) => same(u, f.name)));
         return (
-          <article key={f.id}>
+          <article className="nourish" key={f.id}>
             <h3>
-              <span className="wave">
-                {{ tomato: "🍅", egg: "🥚", spinach: "🥬", broccoli: "🥦" }[
-                  norm(f.name)
-                ] ?? "💚"}
-              </span>{" "}
-              {f.name}
+              <Ingredient name={f.name} face />
+              <span>
+                {f.name}
+                <small>
+                  {amount(f.name, qty(f), false)} · {dateHint(f)}
+                </small>
+              </span>
             </h3>
+            <b>{benefits[norm(f.name)]}</b>
             <p>{facts[norm(f.name)]}</p>
             <button onClick={() => (r ? meal(r) : open("Inventory check", f))}>
               {r ? r.name + " · " + r.time + " min" : "Plan to use or preserve"}
@@ -448,38 +569,67 @@ function Meal({ r }: { r: Recipe }) {
   );
   return (
     <>
-      <Boomy
-        key={missing}
-        level={level}
-        mood={
-          Object.keys(subs).length
-            ? "excited"
-            : missing
-              ? "curious"
-              : "thinking"
-        }
-      />
-      <small>
-        {r.time} MIN · {parts.length - missing} OF {parts.length} AT HOME
-      </small>
-      <h2>{r.name}</h2>
-      <p>{r.note}</p>
-      <div className="pieces">
+      <div className="featureHead">
+        <Bumi
+          key={missing}
+          level={level}
+          mood={
+            Object.keys(subs).length ? "excited" : missing ? "curious" : "happy"
+          }
+        />
+        <div>
+          <small>
+            {r.time} MIN · {r.cold ? "NO COOKING" : "MEAL IDEA"}
+          </small>
+          <h2>{r.name}</h2>
+        </div>
+      </div>
+      <div
+        className="jigsaw"
+        style={{
+          gridTemplateColumns:
+            "repeat(" +
+            (parts.length === 2 || parts.length === 4 ? 2 : 3) +
+            ",minmax(0,1fr))",
+        }}
+      >
         {r.uses.map((u, i) => (
-          <span key={subs[u] || u} className={parts[i] ? "fit" : ""}>
-            {parts[i] ? "✓ " : findList(world, u) ? "On list · " : "Missing · "}
-            {subs[u] ? subs[u] + " for " : ""}
-            {u}
-          </span>
+          <div
+            key={subs[u] || u}
+            className={
+              "piece " +
+              (parts[i] ? "present" : "absent") +
+              (subs[u] ? " snapped" : "")
+            }
+          >
+            <Ingredient name={subs[u] || u} />
+            <b>{subs[u] || u}</b>
+            <small>
+              {subs[u]
+                ? "Replaces " + u
+                : parts[i]
+                  ? "✓ At home"
+                  : findList(world, u)
+                    ? "On list"
+                    : "Missing"}
+            </small>
+          </div>
         ))}
       </div>
-      <b role="status">
+      <p className="status" role="status">
         {missing
-          ? missing + " still to purchase"
+          ? parts.length -
+            missing +
+            " of " +
+            parts.length +
+            " at home · " +
+            (missing === 1 ? "Just one ingredient away!" : missing + " missing")
           : Object.keys(subs).length
-            ? "Ready with a substitution"
-            : "Ready to cook"}
-      </b>
+            ? "Puzzle complete! Ready with a substitution."
+            : r.cold
+              ? "Ready to prepare"
+              : "Ready to cook"}
+      </p>
       {r.uses.map((u, i) => {
         if (parts[i]) return null;
         const alt = swap[u];
@@ -515,17 +665,23 @@ function Meal({ r }: { r: Recipe }) {
           </div>
         );
       })}
-      <p>
-        Sample idea. Check all labels, allergens, storage and pantry staples
-        before preparing. Cook eggs thoroughly.
-      </p>
+      <p>{method(r)}</p>
+      <small>
+        {used.length > 0 &&
+          [...used]
+            .sort((a, b) => a.expiry.localeCompare(b.expiry))
+            .slice(0, 1)
+            .map((f) => f.name + " · " + dateHint(f) + ". ")}
+        Check labels and allergens.
+        {r.uses.includes("Eggs") ? " Cook eggs thoroughly." : ""}
+      </small>
       {!missing &&
         (review ? (
           <>
             <h3>How much did you use?</h3>
             {used.map((f) => (
               <div key={f.id} className="line">
-                {f.name} ({unit(f.name)})
+                {amount(f.name, amounts[f.id])}
                 <Counter
                   label={f.name}
                   n={amounts[f.id]}
@@ -543,6 +699,8 @@ function Meal({ r }: { r: Recipe }) {
                   .map((f) => f.id + "@" + qty(f))
                   .sort()
                   .join(",");
+                if (world.wins.some((w) => w.key === "meal" + key))
+                  return reward("meal" + key, "Made " + r.name);
                 setFoods((old) => deduct(old, amounts));
                 reward("meal" + key, "Made " + r.name);
               }}
@@ -551,7 +709,17 @@ function Meal({ r }: { r: Recipe }) {
             </button>
           </>
         ) : (
-          <button className="yes" onClick={() => start(true)}>
+          <button
+            className="yes"
+            onClick={() => {
+              start(true);
+              requestAnimationFrame(() =>
+                document
+                  .querySelector(".counter")
+                  ?.scrollIntoView({ block: "center" }),
+              );
+            }}
+          >
             I made this · review ingredients
           </button>
         ))}
@@ -574,20 +742,22 @@ function Shopping({ duplicate }: { duplicate: boolean }) {
     world,
     patch,
     foods,
-    setFoods,
-    open,
     draft,
     type,
     pending,
     hold,
     reward,
-    done,
     level,
+    receive,
   } = useK();
   const [editing, edit] = useState(-1),
-    [dates, date] = useState<Record<number, string>>({});
+    [dates, date] = useState<Record<string, string>>(Object.create(null)),
+    [n, count] = useState(1),
+    [fix, correct] = useState<Food>();
   const name = (duplicate ? pending?.name : draft)?.trim() || "",
-    home = foods.filter((f) => !f.used),
+    home = foods
+      .filter((f) => !f.used)
+      .sort((a, b) => a.expiry.localeCompare(b.expiry)),
     matches = home.filter((f) => same(f.name, name)),
     hit = matches[0];
   const list = world.list,
@@ -595,52 +765,70 @@ function Shopping({ duplicate }: { duplicate: boolean }) {
   const reset = () => {
     edit(-1);
     type("");
+    count(1);
   };
   const submit = () => {
     if (duplicate && pending) {
-      setFoods((old) => [...old, pending]);
+      receive([pending]);
       hold(undefined);
-      done("Added to inventory");
       return;
     }
     patch({
-      list: [...list.filter((_, i) => i !== editing), { name, bought: false }],
+      list: [
+        ...list.filter((_, i) => i !== editing),
+        { name, bought: false, quantity: n },
+      ],
     });
     reset();
-    date({});
   };
+  if (fix) return <Edit f={fix} back={() => correct(undefined)} />;
   return (
     <>
       {!duplicate && (
         <>
-          <small>SHOPPING TRIP · SIMULATION</small>
-          <p>At home · {home.map((f) => f.name).join(", ") || "Nothing yet"}</p>
-          <label>
-            {editing < 0 ? "Search or add an ingredient" : "Edit item"}
+          <label className="search">
+            {editing < 0 ? "Find or add groceries" : "Edit item"}
             <input
               value={draft}
               placeholder="Try tomatoes"
               onChange={(e) => type(e.target.value)}
             />
           </label>
-          <button onClick={() => type("Tomatoes")}>
-            Simulate scan · Tomatoes
-          </button>
+          <div className="line">
+            <button className="text" onClick={() => type("Tomatoes")}>
+              Simulate scan · Tomatoes
+            </button>
+            <Counter label={name || "quantity"} n={n} set={count} />
+          </div>
         </>
       )}
       {hit && (
         <article className="warning">
-          <Boomy level={level} mood="surprised" />
-          <b>
-            Reunion? You have {matches.reduce((n, f) => n + qty(f), 0)}{" "}
-            {unit(hit.name)} of {hit.name} at home.
-          </b>
-          <p>
-            Check dates before deciding. Earliest label ·{" "}
-            {matches.map((f) => f.expiry).sort()[0]}
-          </p>
+          <div className="featureHead">
+            <Bumi level={level} mood="surprised" />
+            <div>
+              <h2>Oh, a reunion!</h2>You already have {name.toLowerCase()} at
+              home.
+            </div>
+          </div>
+          {matches.map((f) => (
+            <div key={f.id} className="grocery">
+              <Ingredient name={f.name} />
+              <span>
+                <b>{amount(f.name, qty(f))} left</b>
+                <small>
+                  {dateHint(f)} · {f.expiry}
+                </small>
+              </span>
+            </div>
+          ))}
           <button
+            className="yes"
             onClick={() => {
+              if (daysUntil(hit.expiry) < 0) {
+                correct(hit);
+                return;
+              }
               reset();
               hold(undefined);
               patch({ list: list.filter((x) => !same(x.name, name)) });
@@ -650,39 +838,48 @@ function Shopping({ duplicate }: { duplicate: boolean }) {
               );
             }}
           >
-            Skip this purchase
-          </button>
-          <button onClick={() => open("Inventory check", hit)}>
-            Correct inventory
+            {daysUntil(hit.expiry) < 0
+              ? "Check my dates"
+              : "I’ll use what I have"}
           </button>
         </article>
       )}
       <button
-        className="yes"
+        className={hit ? "" : "yes"}
         disabled={
           !name ||
           (!duplicate &&
-            list.some((x, i) => i !== editing && same(x.name, name)))
+            (!n || list.some((x, i) => i !== editing && same(x.name, name))))
         }
         onClick={submit}
       >
         {!duplicate && findList(world, name) && editing === -1
-          ? "Already listed"
+          ? "Already on the list"
           : hit
             ? "Buy anyway"
-            : editing < 0
-              ? "Add to list"
-              : "Save item"}
+            : duplicate
+              ? "Add to inventory"
+              : editing < 0
+                ? "Add to list"
+                : "Save item"}
       </button>
+      {hit && (
+        <button className="text" onClick={() => correct(hit)}>
+          My inventory isn’t correct ›
+        </button>
+      )}
       {!duplicate && (
         <>
-          <h3>Shopping list · {list.length}</h3>
+          <h3>
+            Shopping list · {checked.length} of {list.length} picked up
+          </h3>
           {!list.length && (
-            <p>Your list is empty. Add a product here or from Missing.</p>
+            <p>Add a product above or send an ingredient here from Missing.</p>
           )}
           {list.map((x, i) => (
-            <article key={x.name}>
-              <div className="line">
+            <article key={x.name} className={x.bought ? "picked" : ""}>
+              <div className="grocery">
+                <Ingredient name={x.name} />
                 <label>
                   <input
                     type="checkbox"
@@ -695,11 +892,13 @@ function Shopping({ duplicate }: { duplicate: boolean }) {
                       })
                     }
                   />{" "}
-                  {x.name}
+                  {x.name} × {x.quantity ?? 1}
                 </label>
                 <button
+                  className="text"
                   onClick={() => {
                     type(x.name);
+                    count(x.quantity ?? 1);
                     edit(i);
                     document
                       .querySelector<HTMLDialogElement>("dialog")
@@ -709,13 +908,14 @@ function Shopping({ duplicate }: { duplicate: boolean }) {
                   Edit
                 </button>
                 <button
+                  className="danger"
+                  aria-label={"Remove " + x.name}
                   onClick={() => {
                     reset();
-                    date({});
                     patch({ list: list.filter((y) => y !== x) });
                   }}
                 >
-                  Remove
+                  ✕
                 </button>
               </div>
               {find(home, x.name) && (
@@ -723,11 +923,13 @@ function Shopping({ duplicate }: { duplicate: boolean }) {
               )}
               {x.bought && (
                 <label>
-                  Purchased · enter label date
+                  Picked up · enter label date
                   <input
                     type="date"
-                    value={dates[i] || ""}
-                    onChange={(e) => date({ ...dates, [i]: e.target.value })}
+                    value={dates["date:" + x.name] || ""}
+                    onChange={(e) =>
+                      date({ ...dates, ["date:" + x.name]: e.target.value })
+                    }
                   />
                 </label>
               )}
@@ -736,24 +938,35 @@ function Shopping({ duplicate }: { duplicate: boolean }) {
           {!!checked.length && (
             <button
               className="yes"
-              disabled={list.some((x, i) => x.bought && !dates[i])}
+              disabled={checked.some((x) => !dates["date:" + x.name])}
               onClick={() => {
                 const additions = checked.map((x) => ({
                   id: crypto.randomUUID(),
                   name: x.name,
-                  expiry: dates[list.indexOf(x)],
+                  expiry: dates["date:" + x.name],
+                  qty: x.quantity ?? 1,
                 }));
-                setFoods((old) => [...old, ...additions]);
                 patch({ list: list.filter((x) => !x.bought) });
                 reset();
-                done(
-                  "Purchases added · one unit each. Adjust quantities in Products.",
-                );
+                receive(additions);
               }}
             >
               Confirm purchases & add to inventory
             </button>
           )}
+          <details>
+            <summary>At home · {home.length} products</summary>
+            {home.map((f) => (
+              <button key={f.id} className="grocery" onClick={() => correct(f)}>
+                <Ingredient name={f.name} />
+                <span>
+                  {amount(f.name, qty(f))}
+                  <small>{dateHint(f)}</small>
+                </span>
+                ›
+              </button>
+            ))}
+          </details>
         </>
       )}
     </>
@@ -786,7 +999,9 @@ export function Notices() {
                 ? "Easy pick"
                 : new Date().getHours() < 11
                   ? "Breakfast idea"
-                  : "Dinner rescue") +
+                  : new Date().getHours() < 16
+                    ? "Lunch idea"
+                    : "Dinner rescue") +
               " · " +
               r.name,
             act: () => meal(r),
@@ -802,7 +1017,7 @@ export function Notices() {
         ]
       : []),
     ...(f ? [{ text: facts[norm(f.name)], act: () => open("Nourish") }] : []),
-    { text: "Boomy · " + stages[level], act: () => open("My planet") },
+    { text: "Bumi · " + stages[level], act: () => open("My planet") },
   ];
   return (
     <section className="tools">
@@ -825,7 +1040,23 @@ export function Notices() {
           </label>
         ))}
       </details>
-      <h3>Today’s simulated digest</h3>
+      <div className="featureHead">
+        <Bumi level={level} mood={mode ? "relaxed" : "happy"} />
+        <div>
+          <small>TODAY · IN-APP PREVIEW</small>
+          <h3>
+            {!profile.reminder
+              ? "I’ll keep things quiet."
+              : quiet(world)
+                ? "Quiet time."
+                : mode
+                  ? "Let’s take it easy."
+                  : r
+                    ? "A meal from what you have?"
+                    : "Let’s check your kitchen."}
+          </h3>
+        </div>
+      </div>
       {!profile.reminder
         ? "Suggestions paused"
         : quiet(world)
@@ -844,7 +1075,6 @@ export function PanelView() {
     panel,
     show,
     world,
-    patch,
     level,
     foods,
     selected,
@@ -856,12 +1086,7 @@ export function PanelView() {
     message,
     open,
   } = useK();
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const d = ref.current!;
-    d.showModal();
-    return () => d.close();
-  }, []);
+  const ref = useDialog(() => show(null));
   const f = foods.find((x) => x.id === selected),
     missing =
       ideas.find(
@@ -874,83 +1099,102 @@ export function PanelView() {
       ready[0];
   const win = panel === "Celebration",
     big = win && thresholds.includes(world.wins.length),
-    minor = win && message.startsWith("Preserved");
+    shared = message.startsWith("Shared");
   return (
     <dialog
       ref={ref}
-      aria-label={panel || ""}
-      className={
-        "tools drawer " + (win && !minor ? "party " : "") + (big ? "major" : "")
-      }
-      onCancel={() => show(null)}
-      onClick={(e) => {
-        if (
-          e.target === ref.current &&
-          e.clientY < ref.current.getBoundingClientRect().top
-        )
-          show(null);
-      }}
+      aria-label={panel === "Duplicate" ? "Already at home" : panel || ""}
+      className={"tools drawer " + (win ? "party " : "") + (big ? "major" : "")}
     >
       <div className="line">
-        <h3>{win ? (big ? "New growth!" : "Action recorded") : panel}</h3>
+        <h3>
+          {win
+            ? big
+              ? "New growth!"
+              : "Action recorded"
+            : panel === "Duplicate"
+              ? "Already at home"
+              : panel === "My planet"
+                ? "My Planet"
+                : panel === "Done"
+                  ? "All set"
+                  : panel}
+        </h3>
         <button aria-label="Close" onClick={() => show(null)}>
           ✕
         </button>
       </div>
-      {(win || panel === "My planet" || panel === "Done") && (
-        <div className="center">
+      {panel === "My planet" && <Planet />}
+      {(win || panel === "Done") && (
+        <div className="center celebration">
           {win && (
-            <div aria-hidden className="stars">
-              {Array.from({ length: 11 }, (_, i) => (
-                <i key={i} style={{ animationDelay: i * 38 + "ms" }}>
-                  {i % 2 ? "✦" : "✧"}
+            <div className="burst" aria-hidden>
+              {Array.from({ length: big ? 28 : 10 }, (_, i) => (
+                <i
+                  key={i}
+                  style={{
+                    left: ((i * 37) % 100) + "%",
+                    animationDelay: (big ? 0.72 : 0) + i * 0.033 + "s",
+                    color: ["#ee7857", "#457f35", "#bb74de", "#dc922c"][i % 4],
+                  }}
+                >
+                  {i % 2 ? "✦" : "●"}
                 </i>
               ))}
             </div>
           )}
-          <Boomy
-            level={level}
-            mood={
-              win
-                ? message.startsWith("Shared")
-                  ? "grateful"
-                  : big
-                    ? "celebrating"
-                    : "proud"
-                : panel === "Done"
-                  ? "reassuring"
-                  : "happy"
-            }
-          />
-          <h2>
-            {panel === "My planet"
-              ? "Good for you. Good for your little world."
-              : message}
-          </h2>
-          {panel !== "Done" && <Planet />}
-          {panel === "My planet" ? (
-            <>
-              <button
-                aria-pressed={world.sound}
-                onClick={() => {
-                  patch({ sound: !world.sound });
-                  play(!world.sound, "soft");
-                }}
-              >
-                Sound · {world.sound ? "On" : "Off"}
-              </button>
-              <h3>Achievements</h3>
-              {world.wins.map((w) => (
-                <p key={w.key}>
-                  {w.title} · {w.date}
-                </p>
-              ))}
-            </>
-          ) : (
-            <button className="yes" onClick={() => show(null)}>
-              Back to kitchen
-            </button>
+          {(win || message.includes("discarding")) && (
+            <Bumi
+              level={level}
+              grow={big}
+              mood={
+                win
+                  ? shared
+                    ? "grateful"
+                    : big
+                      ? "celebrating"
+                      : message.startsWith("Preserved")
+                        ? "happy"
+                        : "proud"
+                  : "reassuring"
+              }
+            />
           )}
+          <h2>{big ? stages[level] : message}</h2>
+          {big && <b>{message}</b>}
+          {win && (
+            <>
+              <p>
+                {shared
+                  ? "Thanks for giving someone else a share."
+                  : big
+                    ? "Look at that. Our little world is growing!"
+                    : message.startsWith("Made")
+                      ? "You made a meal with what you had!"
+                      : "A little less waste, a little more life."}
+              </p>
+              <b>
+                {run(world.wins)}-day streak · {world.wins.length}{" "}
+                {world.wins.length === 1 ? "action" : "actions"}
+              </b>
+              <progress
+                value={world.wins.length}
+                max={thresholds[level + 1] ?? world.wins.length}
+                aria-label="Growth"
+              />
+              <small>
+                {level === 6
+                  ? "All stages unlocked"
+                  : thresholds[level + 1] -
+                    world.wins.length +
+                    " more until " +
+                    stages[level + 1]}
+              </small>
+            </>
+          )}
+          <button className="yes" onClick={() => show(null)}>
+            {win ? "Continue" : "Back to kitchen"}
+          </button>
         </div>
       )}
       {panel === "Inventory check" && f && <Edit f={f} />}
@@ -975,7 +1219,8 @@ export function PanelView() {
             .sort((a, b) => a.expiry.localeCompare(b.expiry))
             .map((x) => (
               <button key={x.id} onClick={() => open("Inventory check", x)}>
-                {x.name} · {qty(x)} {unit(x.name)} · {x.expiry} {x.plan}{" "}
+                <Ingredient name={x.name} />
+                {amount(x.name, qty(x))} · {dateHint(x)} {x.plan}{" "}
                 {x.preserved ? "Preserved" : ""} ›
               </button>
             ))}
@@ -998,5 +1243,20 @@ export function PanelView() {
         </>
       )}
     </dialog>
+  );
+}
+
+export function Arrival() {
+  const { arrival, level } = useK();
+  if (!arrival) return null;
+  return (
+    <div key={arrival.id} className="arrival" role="status">
+      <Bumi level={level} mood="catch" />
+      <span>
+        <b>{arrival.name} added</b>
+        <small>I’ll help you remember.</small>
+      </span>
+      <Ingredient name={arrival.name} />
+    </div>
   );
 }
